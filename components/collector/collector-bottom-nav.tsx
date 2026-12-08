@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CalendarDays, Compass, LayoutGrid, MessageCircle, ShoppingBag } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useMessagesStore } from "@/store/messages.store";
+import { useCollectorMessagesStore } from "@/store/collector-messages.store";
 import { useHasMounted } from "@/hooks/use-has-mounted";
 
 const navItems = [
@@ -18,7 +18,7 @@ const navItems = [
 export function CollectorBottomNav() {
   const pathname = usePathname();
   const hasMounted = useHasMounted();
-  const unreadMessagesCount = useMessagesStore((s) => s.totalUnreadCount());
+  const unreadMessagesCount = useCollectorMessagesStore((s) => s.totalUnreadCount());
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 flex h-16 items-center justify-around border-t border-border bg-surface lg:hidden">
