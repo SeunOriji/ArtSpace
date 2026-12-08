@@ -16,12 +16,13 @@ export default function SignInPage() {
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setIsSubmitting(true);
+    const trimmedEmail = email.trim();
 
     setUser(
       {
         id: createId(),
-        name: email.split("@")[0],
-        email,
+        name: trimmedEmail.split("@")[0],
+        email: trimmedEmail,
         role,
         isVerified: false,
         plan: "free",

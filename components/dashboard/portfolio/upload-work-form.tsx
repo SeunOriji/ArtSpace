@@ -6,6 +6,9 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, CircleCheck, Plus, Video, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/quicktime"];
+const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
+
 export function UploadWorkForm() {
   const router = useRouter();
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -14,14 +17,28 @@ export function UploadWorkForm() {
   const [price, setPrice] = useState("620000");
   const [processVideo, setProcessVideo] = useState<File | null>(null);
   const [note, setNote] = useState("");
+  const [videoError, setVideoError] = useState<string | null>(null);
 
   // A Proof-of-Craft video is how we verify a sellable work is genuinely the
   // artist's own — only enforced once the work can change hands for money.
   const videoRequired = forSale;
-  const canPublish = !videoRequired || processVideo !== null;
+  const priceIsValid = !forSale || Number(price) > 0;
+  const canPublish = priceIsValid && (!videoRequired || processVideo !== null);
 
   function handleVideoChange(e: ChangeEvent<HTMLInputElement>) {
-    setProcessVideo(e.target.files?.[0] ?? null);
+    const file = e.target.files?.[0] ?? null;
+    if (file && !ALLOWED_VIDEO_TYPES.includes(file.type)) {
+      setVideoError("Please choose an MP4 or MOV video.");
+      e.target.value = "";
+      return;
+    }
+    if (file && file.size > MAX_VIDEO_BYTES) {
+      setVideoError("That video is over the 200MB limit.");
+      e.target.value = "";
+      return;
+    }
+    setVideoError(null);
+    setProcessVideo(file);
   }
 
   function handleRemoveVideo() {
@@ -66,7 +83,13 @@ export function UploadWorkForm() {
             type="button"
             onClick={handlePublish}
             disabled={!canPublish}
-            title={!canPublish ? "Add a creative process video to publish a work that's for sale" : undefined}
+            title={
+              !priceIsValid
+                ? "Enter a price above ₦0 to list this work for sale"
+                : !canPublish
+                  ? "Add a creative process video to publish a work that's for sale"
+                  : undefined
+            }
             className={cn(
               "rounded-xl border px-5 py-2.5 text-sm font-bold transition-colors",
               canPublish
@@ -248,6 +271,12 @@ export function UploadWorkForm() {
                   </p>
                 </div>
               </button>
+            )}
+
+            {videoError && (
+              <p role="alert" className="mt-3 text-xs text-red-400">
+                {videoError}
+              </p>
             )}
 
             <p className="mt-3 text-xs leading-relaxed text-foreground-subtle">

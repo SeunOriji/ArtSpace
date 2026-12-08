@@ -23,6 +23,18 @@ const eventTypes: { key: EventType; label: string }[] = [
   { key: "talk", label: "Talk" },
 ];
 
+const ALLOWED_BANNER_TYPES = ["image/jpeg", "image/png"];
+const MAX_BANNER_BYTES = 10 * 1024 * 1024;
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 let tierSeq = 0;
 function nextTierId(): string {
   tierSeq += 1;
@@ -53,6 +65,7 @@ export function SubmitEventForm() {
   ]);
 
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
+  const [bannerError, setBannerError] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -62,8 +75,20 @@ export function SubmitEventForm() {
 
   function handleBannerChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0] ?? null;
-    if (bannerPreview) URL.revokeObjectURL(bannerPreview);
-    setBannerPreview(file ? URL.createObjectURL(file) : null);
+    if (!file) return;
+    if (!ALLOWED_BANNER_TYPES.includes(file.type)) {
+      setBannerError("Please choose a JPG or PNG image.");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > MAX_BANNER_BYTES) {
+      setBannerError("That image is over the 10MB limit.");
+      e.target.value = "";
+      return;
+    }
+    setBannerError(null);
+    // The effect above revokes the previous preview URL when this one replaces it.
+    setBannerPreview(URL.createObjectURL(file));
   }
 
   function addTier() {
@@ -79,7 +104,26 @@ export function SubmitEventForm() {
   }
 
   const totalCapacity = tiers.reduce((sum, t) => sum + (parseInt(t.available, 10) || 0), 0);
-  const canSubmit = title.trim().length > 0 && (locationMode === "virtual" ? true : venue.trim().length > 0);
+  const problem = findProblem();
+  const canSubmit = problem === null;
+
+  function findProblem(): string | null {
+    if (!title.trim()) return "Add an event title.";
+    if (!startDate || !endDate) return "Choose start and end dates.";
+    if (endDate < startDate) return "The end date can't be before the start date.";
+    if (locationMode === "in-person" && !venue.trim()) return "Add a venue.";
+    if (locationMode === "virtual" && !isHttpUrl(streamLink.trim())) return "Add a valid streaming link (https://…).";
+    if (ticketed) {
+      for (const tier of tiers) {
+        if (!tier.name.trim()) return "Give every ticket tier a name.";
+        const price = Number(tier.price);
+        if (tier.price === "" || !Number.isFinite(price) || price < 0) return `Set a valid price for “${tier.name}”.`;
+        const available = Number(tier.available);
+        if (!Number.isInteger(available) || available < 1) return `Set how many “${tier.name}” tickets are available.`;
+      }
+    }
+    return null;
+  }
 
   function handleSubmit() {
     if (!canSubmit) return;
@@ -147,6 +191,11 @@ export function SubmitEventForm() {
                 </p>
               </div>
             </button>
+          )}
+          {bannerError && (
+            <p role="alert" className="mt-2 text-xs text-red-400">
+              {bannerError}
+            </p>
           )}
         </div>
 
@@ -392,9 +441,15 @@ export function SubmitEventForm() {
 
       {/* Sticky footer */}
       <div className="sticky bottom-0 -mx-5 flex flex-col-reverse items-center gap-3 border-t border-border bg-surface px-5 py-4 sm:-mx-8 sm:flex-row sm:justify-between sm:px-8">
-        <span className="hidden text-xs font-medium text-foreground-subtle sm:inline">
-          You&apos;ll be notified once it&apos;s reviewed.
-        </span>
+        {problem ? (
+          <span role="status" className="text-xs font-medium text-red-400">
+            {problem}
+          </span>
+        ) : (
+          <span className="hidden text-xs font-medium text-foreground-subtle sm:inline">
+            You&apos;ll be notified once it&apos;s reviewed.
+          </span>
+        )}
         <div className="flex w-full items-center gap-2.5 sm:w-auto">
           <button
             type="button"

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CalendarDays, List, MapPin, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -188,13 +189,14 @@ export function EventsView() {
               Fairs, workshops, talks and exhibitions from artists you follow.
             </p>
           </div>
-          <button
-            type="button"
+          <Link
+            href="/dashboard/events/new"
+            aria-label="Submit event"
             className="flex flex-shrink-0 items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover"
           >
             <span className="text-base leading-none">+</span>
             <span className="hidden sm:inline">Submit event</span>
-          </button>
+          </Link>
         </div>
 
         {/* Search */}

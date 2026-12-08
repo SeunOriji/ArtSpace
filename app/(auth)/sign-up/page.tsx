@@ -75,6 +75,9 @@ export default function SignUpPage() {
       return;
     }
 
+    const trimmedName = name.trim();
+    if (trimmedName.length < 2) return setError("Please enter your full name.");
+
     const pwProblem = passwordProblem(password);
     if (pwProblem) return setError(pwProblem);
     if (password !== confirmPassword) return setError("Passwords don't match.");
@@ -93,7 +96,7 @@ export default function SignUpPage() {
 
     // The request body the sign-up API will receive once the backend exists. No timestamp is sent.
     // TODO(backend): validate acceptTerms on the server, and store termsVersion and termsAcceptedAt using SERVER time, never a time sent by the client.
-    const payload = { name, email, password, role, dateOfBirth: dob, acceptTerms: true, termsVersion: TERMS_VERSION };
+    const payload = { name: trimmedName, email: email.trim(), password, role, dateOfBirth: dob, acceptTerms: true, termsVersion: TERMS_VERSION };
 
     // Mock sign-up until the backend exists.
     setUser(

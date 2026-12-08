@@ -88,6 +88,7 @@ export function WorkCommentsModal({
             <input
               type="text"
               value={draft}
+              maxLength={500}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Add a comment…"
               className="min-w-0 flex-1 rounded-xl border border-border bg-background px-4 py-2.5 text-sm text-foreground outline-none transition focus:border-accent placeholder:text-foreground-subtle"

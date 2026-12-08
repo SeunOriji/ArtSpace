@@ -129,7 +129,7 @@ export function ExportReportModal() {
   );
   const selectedCount = selectedSections.size;
 
-  const nameSlug = (user?.name ?? "Guest").trim().replace(/\s+/g, "-");
+  const nameSlug = (user?.name ?? "Guest").trim().replace(/[^A-Za-z0-9_-]+/g, "-") || "Guest";
   const filename = `ArtSpace_Report_${nameSlug}_${rangeFileSuffix[range]}.${format}`;
   const estimatedKb = 80 + selectedCount * 90;
   const rows = buildReportRows(selectedSections);

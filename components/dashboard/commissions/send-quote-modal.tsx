@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import { cn, createId, formatNaira } from "@/lib/utils";
 import {
   useCommissionsStore,
   DEPOSIT_OPTIONS,
@@ -21,10 +21,6 @@ import {
 } from "@/store/commissions.store";
 
 const SKETCH_STAGE_OPTIONS = ["3–5 days", "1 week", "1–2 weeks", "2–3 weeks"];
-
-function formatNaira(amount: number): string {
-  return `₦${Math.round(amount).toLocaleString("en-NG")}`;
-}
 
 function guessTotalPrice(budgetLabel: string): number {
   const numbers = budgetLabel.match(/[\d,]+/g)?.map((n) => Number(n.replace(/,/g, ""))) ?? [];
@@ -70,6 +66,7 @@ export function SendQuoteModal({
   const [revisionsIncluded, setRevisionsIncluded] = useState(1);
   const [sketchStageLabel, setSketchStageLabel] = useState(SKETCH_STAGE_OPTIONS[1]);
   const [noteToBuyer, setNoteToBuyer] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   const depositNow = Math.round((totalPrice * depositPercent) / 100);
   const platformFee = Math.round(totalPrice * 0.1);
@@ -80,7 +77,7 @@ export function SendQuoteModal({
   }
 
   function addMilestone() {
-    setMilestones((list) => [...list, { id: `ms-${Date.now()}`, label: "New milestone", amount: 0 }]);
+    setMilestones((list) => [...list, { id: createId(), label: "New milestone", amount: 0 }]);
   }
 
   function removeMilestone(id: string) {
@@ -89,6 +86,14 @@ export function SendQuoteModal({
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (totalPrice <= 0) return setError("Enter a total price above ₦0.");
+    const milestoneSum = milestones.reduce((sum, m) => sum + m.amount, 0);
+    if (milestoneSum !== totalPrice) {
+      return setError(
+        `Milestones add up to ${formatNaira(milestoneSum)}, but the total price is ${formatNaira(totalPrice)}. Make them match.`
+      );
+    }
+    setError(null);
     const quote: CommissionQuote = {
       title: title.trim() || `Commission for ${request.clientName}`,
       totalPrice,
@@ -155,6 +160,7 @@ export function SendQuoteModal({
                 <Field label="Delivery date">
                   <input
                     type="date"
+                    required
                     value={deliveryDate}
                     onChange={(e) => setDeliveryDate(e.target.value)}
                     className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground outline-none transition focus:border-accent"
@@ -316,6 +322,12 @@ export function SendQuoteModal({
               </button>
             </div>
           </div>
+
+          {error && (
+            <p role="alert" className="mx-6 mb-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400 sm:mx-7">
+              {error}
+            </p>
+          )}
 
           <DialogFooter>
             <button

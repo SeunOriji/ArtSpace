@@ -197,6 +197,7 @@ function ThreadPanel({ thread, onBack }: { thread: Thread | undefined; onBack: (
         <div className="flex flex-1 items-center rounded-full border border-border bg-surface px-4 py-2.5">
           <input
             value={draft}
+            maxLength={2000}
             onChange={(e) => setDraft(e.target.value)}
             placeholder={`Message ${thread.name.split(" ")[0]}…`}
             className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-subtle"
