@@ -1,42 +1,9 @@
 import Link from "next/link";
+import type { SetupStep } from "@/lib/artist-home";
 
-const steps = [
-  {
-    label: "Create your account",
-    subtitle: null,
-    state: "done" as const,
-    action: null,
-  },
-  {
-    label: "Add profile photo & bio",
-    subtitle: null,
-    state: "done" as const,
-    action: null,
-  },
-  {
-    label: "Upload 5 portfolio works",
-    subtitle: "1 of 5 added — almost there",
-    state: "active" as const,
-    action: { label: "Continue", href: "/dashboard/portfolio" },
-  },
-  {
-    label: "Record Proof-of-Craft video",
-    subtitle: "Required to start selling",
-    state: "pending" as const,
-    action: { label: "Start", href: "/dashboard/verification" },
-  },
-  {
-    label: "Set your availability & payout",
-    subtitle: "Connect Paystack or Stripe",
-    state: "pending" as const,
-    action: { label: "Set up", href: "/dashboard/settings" },
-  },
-];
-
-const doneCount = steps.filter((s) => s.state === "done").length;
-const pct = Math.round((doneCount / steps.length) * 100);
-
-export function GettingStarted() {
+export function GettingStarted({ steps }: { steps: SetupStep[] }) {
+  const doneCount = steps.filter((s) => s.state === "done").length;
+  const pct = Math.round((doneCount / steps.length) * 100);
   return (
     <div className="rounded-2xl border border-border bg-gradient-to-br from-surface-raised to-surface p-6">
       <div className="mb-4 flex items-center justify-between">

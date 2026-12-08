@@ -13,7 +13,24 @@ const benefits = [
 
 export function VerificationCard() {
   const hasMounted = useHasMounted();
-  const inReview = useVerificationStore((s) => s.status === "in-review") && hasMounted;
+  const status = useVerificationStore((s) => s.status);
+  const inReview = hasMounted && status === "in-review";
+
+  if (hasMounted && status === "verified") {
+    return (
+      <div className="rounded-2xl border border-accent/30 p-5" style={{ background: "#211913" }}>
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-accent/10">
+            <ShieldCheck size={18} className="text-accent" />
+          </span>
+          <div>
+            <h3 className="text-sm font-bold text-foreground">You&apos;re verified</h3>
+            <p className="text-xs text-foreground-muted">Your profile shows the verified badge.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-2xl border border-accent/30 p-5" style={{ background: "#211913" }}>

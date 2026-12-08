@@ -1,31 +1,31 @@
-import { Eye, Users, Heart, Banknote } from "lucide-react";
+import Link from "next/link";
+import { Banknote, Heart, MessageCircle, ShoppingBag } from "lucide-react";
+import { formatNairaShort } from "@/lib/utils";
+import type { ArtistHome } from "@/lib/artist-home";
 
-const stats = [
-  { label: "Profile views", value: "128", icon: Eye, trend: "+12%" },
-  { label: "New followers", value: "24", icon: Users, trend: "+3" },
-  { label: "Work likes", value: "9", icon: Heart, trend: "+5" },
-  { label: "Earnings", value: "₦0", icon: Banknote, trend: null },
-];
-
-export function StatsCard() {
+export function StatsCard({ stats }: { stats: ArtistHome["stats"] }) {
+  const tiles = [
+    { label: "Likes on your works", value: String(stats.likes), icon: Heart },
+    { label: "Comments", value: String(stats.comments), icon: MessageCircle },
+    { label: "Orders", value: String(stats.orders), icon: ShoppingBag },
+    { label: "Paid to you", value: formatNairaShort(stats.earnings), icon: Banknote },
+  ];
   return (
     <div className="rounded-2xl border border-border bg-surface p-5">
       <div className="mb-4 flex items-center justify-between">
         <h3 className="text-sm font-bold text-foreground">Last 7 days</h3>
-        <span className="rounded-full bg-surface-raised px-2.5 py-1 text-[10px] font-medium text-foreground-muted">
+        <Link
+          href="/dashboard/analytics"
+          className="rounded-full bg-surface-raised px-2.5 py-1 text-[10px] font-medium text-foreground-muted hover:text-foreground"
+        >
           Analytics
-        </span>
+        </Link>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        {stats.map(({ label, value, icon: Icon, trend }) => (
+        {tiles.map(({ label, value, icon: Icon }) => (
           <div key={label} className="flex flex-col gap-2 rounded-xl bg-surface-raised p-3">
-            <div className="flex items-center justify-between">
-              <Icon size={14} className="text-foreground-subtle" />
-              {trend && (
-                <span className="text-[10px] font-medium text-accent">{trend}</span>
-              )}
-            </div>
+            <Icon size={14} className="text-foreground-subtle" />
             <p className="font-heading text-xl font-bold text-foreground">{value}</p>
             <p className="text-xs text-foreground-muted">{label}</p>
           </div>
