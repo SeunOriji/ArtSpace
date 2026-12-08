@@ -167,7 +167,7 @@ export default async function WorkPage({ params }: Props) {
             {work.processShots.length > 0 && (
               <ol className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {work.processShots.map((shot, i) => (
-                  <li key={shot.url}>
+                  <li key={`${i}-${shot.url}`}>
                     <span className="relative block aspect-square overflow-hidden rounded-xl border border-border bg-surface-raised">
                       <Image src={shot.url} alt={shot.label || `Process shot ${i + 1}`} fill sizes="(min-width: 640px) 280px, 45vw" className="object-cover" />
                     </span>

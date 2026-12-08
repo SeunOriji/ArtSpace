@@ -138,11 +138,14 @@ Every change below is its own commit on the `cleanup/review-fixes` branch.
 - **Sign-in:** Clerk. Pages and server actions check the account type themselves (`lib/auth.ts`); `proxy.ts` only attaches the session.
 - **Database:** Neon Postgres. Tables are created by plain SQL files in `db/migrations`. Every request runs as the restricted `app_user` role with row-level security, so people can only change their own rows (`lib/db.ts`).
 - **Profiles and posts:** every account gets a profile with a username, generated from their name the first time it's needed. Usernames are unique and lowercase, enforced by the database. Collectors manage theirs at `/collector/profile`; artists in Edit profile on the portfolio page. Anyone's profile and posts are public at `/u/<username>`.
-- **Photos:** post photos upload from the browser straight to the public Blob store, with a short-lived token from `/api/uploads/post-image` that only allows images under 8 MB in the person's own folder. Photos are resized and stripped of location data first.
+- **Artist details:** discipline, location, availability, social links and cover photo are saved with the profile.
+- **Artworks:** artists add works in two steps at `/dashboard/portfolio/new` (the work, then price and creative process) and edit them from the portfolio. Drafts are visible only to the artist. A work listed for sale needs a price and a Proof-of-Craft video, which plays publicly on the work's page at `/works/<id>`. Published works for sale appear first in the collector marketplace, ahead of the sample works, and on the artist's public profile.
+- **Photos:** post photos upload from the browser straight to the public Blob store, with a short-lived token from `/api/uploads/post-image` that only allows images under 8 MB (or, for artists, videos under 200 MB) in the person's own folder. Photos are resized and stripped of location data first.
 
 ## Not done yet: needs a backend
 
-- **Most data stays on one device.** Works, orders, messages, bookings, verification uploads, and an artist's avatar, cover, discipline and links are still in localStorage.
+- **Most data stays on one device.** Likes, saves, comments, orders, the cart, messages, commissions, bookings, notifications, settings and verification uploads are still in localStorage.
+- **Sample content is mixed in.** The marketplace, Discover, feed and analytics still show sample works and numbers. Remove them before launch.
 - **Payments are stand-ins.** Nothing is charged:
   - checkout
   - escrow
