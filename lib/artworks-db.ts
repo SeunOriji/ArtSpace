@@ -1,0 +1,115 @@
+import "server-only";
+import { cache } from "react";
+import { asViewer } from "@/lib/db";
+
+export const MEDIUMS = {
+  painting: "Painting",
+  sculpture: "Sculpture",
+  photography: "Photography",
+  textile: "Textile",
+  ceramic: "Ceramic",
+  print: "Print",
+  digital: "Digital",
+  mixed: "Mixed media",
+} as const;
+export type Medium = keyof typeof MEDIUMS;
+
+export interface ProcessShot {
+  url: string;
+  label: string;
+}
+
+export interface ArtworkRecord {
+  id: string;
+  artistId: string;
+  status: "draft" | "published" | "sold";
+  title: string;
+  description: string;
+  medium: Medium;
+  materials: string;
+  year: number | null;
+  dimensions: string;
+  editionSize: number | null;
+  editionsSold: number;
+  forSale: boolean;
+  price: number | null;
+  imageUrl: string;
+  processShots: ProcessShot[];
+  craftVideoUrl: string | null;
+  createdAt: string;
+  publishedAt: string | null;
+  /** From the artist's profile. */
+  artistName: string;
+  artistUsername: string;
+  artistLocation: string;
+}
+
+type Row = Record<string, unknown>;
+
+function toArtwork(r: Row): ArtworkRecord {
+  return {
+    id: r.id as string,
+    artistId: r.artist_id as string,
+    status: r.status as ArtworkRecord["status"],
+    title: r.title as string,
+    description: r.description as string,
+    medium: r.medium as Medium,
+    materials: r.materials as string,
+    year: (r.year as number | null) ?? null,
+    dimensions: r.dimensions as string,
+    editionSize: (r.edition_size as number | null) ?? null,
+    editionsSold: r.editions_sold as number,
+    forSale: r.for_sale as boolean,
+    price: r.price === null ? null : Number(r.price),
+    imageUrl: r.image_url as string,
+    processShots: (r.process_shots as ProcessShot[]) ?? [],
+    craftVideoUrl: (r.craft_video_url as string | null) ?? null,
+    createdAt: new Date(r.created_at as string).toISOString(),
+    publishedAt: r.published_at ? new Date(r.published_at as string).toISOString() : null,
+    artistName: (r.display_name as string) || (r.username as string),
+    artistUsername: r.username as string,
+    artistLocation: (r.location as string) ?? "",
+  };
+}
+
+// Columns visitors may read (row-level security picks the rows).
+const COLUMNS = `a.id, a.artist_id, a.status, a.title, a.description, a.medium, a.materials, a.year,
+  a.dimensions, a.edition_size, a.editions_sold, a.for_sale, a.price, a.image_url, a.process_shots,
+  a.craft_video_url, a.created_at, a.published_at, p.display_name, p.username, p.location`;
+
+/** One work, if the viewer may see it (published, sold, or their own draft). */
+export const getArtwork = cache(async (id: string, viewerId: string | null) => {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [rows] = await asViewer(viewerId, (sql) => [
+    sql.query(`select ${COLUMNS} from artworks a join profiles p on p.user_id = a.artist_id where a.id = $1`, [id]),
+  ]);
+  return rows[0] ? toArtwork(rows[0]) : null;
+});
+
+/** An artist's works, newest first. Drafts are included only for the artist themself. */
+export async function getArtworksByArtist(artistId: string, viewerId: string | null) {
+  const [rows] = await asViewer(viewerId, (sql) => [
+    sql.query(
+      `select ${COLUMNS} from artworks a join profiles p on p.user_id = a.artist_id
+       where a.artist_id = $1 order by a.created_at desc limit 200`,
+      [artistId]
+    ),
+  ]);
+  return rows.map(toArtwork);
+}
+
+/** Newest published works from every artist, for the marketplace and Discover. */
+export async function getPublishedArtworks(viewerId: string | null, limit = 60) {
+  const [rows] = await asViewer(viewerId, (sql) => [
+    sql.query(
+      `select ${COLUMNS} from artworks a join profiles p on p.user_id = a.artist_id
+       where a.status <> 'draft' order by a.published_at desc limit $1`,
+      [limit]
+    ),
+  ]);
+  return rows.map(toArtwork);
+}
+
+export function editionLabel(w: Pick<ArtworkRecord, "editionSize" | "editionsSold">) {
+  return w.editionSize ? `Edition of ${w.editionSize} · ${w.editionSize - w.editionsSold} left` : "Original · 1 of 1";
+}

@@ -6,6 +6,10 @@ export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
 export const UPLOAD_URL = "/api/uploads/image";
 
+/** Proof-of-Craft videos, stored with a work's photos under works/<userId>/videos/. */
+export const VIDEO_TYPES = ["video/mp4", "video/quicktime"];
+export const VIDEO_MAX_BYTES = 200 * 1024 * 1024;
+
 export function uploadPrefix(folder: UploadFolder, userId: string) {
   return `${folder}/${userId}/`;
 }

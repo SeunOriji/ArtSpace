@@ -31,6 +31,11 @@ export async function asUser(userId: string, build: (sql: Sql) => Query[]) {
   return results.slice(2) as Record<string, unknown>[][];
 }
 
+/** Reads as a visitor (signed out when userId is null), so row-level security decides what's visible. */
+export function asViewer(userId: string | null, build: (sql: Sql) => Query[]) {
+  return asUser(userId ?? "", build);
+}
+
 /** Postgres unique-violation error code. */
 export function isUniqueViolation(err: unknown, constraint?: string) {
   const e = err as { code?: string; constraint?: string };

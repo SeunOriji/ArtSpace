@@ -16,3 +16,17 @@ export async function uploadImage(blob: Blob, folder: UploadFolder, userId: stri
   });
   return result.url;
 }
+
+/** Uploads an artist's Proof-of-Craft video in parts, reporting progress from 0 to 100. */
+export async function uploadVideo(file: File, userId: string, onProgress?: (percent: number) => void) {
+  const ext = file.type === "video/quicktime" ? "mov" : "mp4";
+  const result = await upload(`${uploadPrefix("works", userId)}videos/craft.${ext}`, file, {
+    access: "public",
+    handleUploadUrl: UPLOAD_URL,
+    contentType: file.type,
+    multipart: true,
+    onUploadProgress: ({ percentage }) => onProgress?.(Math.round(percentage)),
+    abortSignal: AbortSignal.timeout(15 * 60_000),
+  });
+  return result.url;
+}
