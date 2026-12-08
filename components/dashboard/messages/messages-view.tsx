@@ -4,14 +4,19 @@ import { useMemo, useState, type FormEvent } from "react";
 import {
   ChevronLeft,
   ImageIcon,
-  MoreHorizontal,
-  Phone,
   Search,
   SendHorizontal,
   SquarePen,
-  Video,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { collectorWorks } from "@/lib/collector-works";
+import { cn, initialsFromName } from "@/lib/utils";
 import { useQueryParamOnMount } from "@/hooks/use-query-param";
 import { useMessagesStore, type MessagesStore, type Thread } from "@/store/messages.store";
 
@@ -183,16 +188,17 @@ function ThreadPanel({
             {thread.isOnline && <p className="text-xs font-medium text-emerald-400">Active now</p>}
           </div>
         </div>
-        <div className="flex flex-shrink-0 items-center gap-4 text-foreground-muted">
-          <Phone size={18} className="hidden sm:block" />
-          <Video size={18} className="hidden sm:block" />
-          <MoreHorizontal size={18} />
-        </div>
       </header>
 
       {/* Messages */}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-5 lg:px-6">
-        <p className="text-center text-[11px] font-semibold text-foreground-subtle">Today</p>
+        {thread.messages.length === 0 ? (
+          <p className="m-auto max-w-[280px] text-center text-sm text-foreground-subtle">
+            This is the start of your conversation with {thread.name}. Say hello below.
+          </p>
+        ) : (
+          <p className="text-center text-[11px] font-semibold text-foreground-subtle">Today</p>
+        )}
         {thread.messages.map((message) => (
           <ChatBubble key={message.id} message={message} />
         ))}
@@ -233,11 +239,20 @@ export function MessagesView({ useStore = useMessagesStore }: { useStore?: Messa
   const [selectedId, setSelectedId] = useState<string | null>(threads[0]?.id ?? null);
   const [query, setQuery] = useState("");
 
-  // Links like ?with=Chidi%20Eze open that person's conversation.
-  useQueryParamOnMount("with", (name) => {
-    const thread = threads.find((t) => t.name.toLowerCase() === name.toLowerCase());
-    if (thread) handleSelect(thread.id);
+  const openThread = useStore((s) => s.openThread);
+  const [composeOpen, setComposeOpen] = useState(false);
+
+  // Links like ?with=Chidi%20Eze open that person's conversation, starting one if needed.
+  // This runs before the app-wide rehydrate, so load the saved inbox first or the new thread would be overwritten.
+  useQueryParamOnMount("with", async (name) => {
+    await useStore.persist.rehydrate();
+    handleSelect(useStore.getState().openThread(name.trim().slice(0, 80)));
   });
+
+  function startConversation(name: string) {
+    setComposeOpen(false);
+    handleSelect(openThread(name));
+  }
 
   const selectedThread = useMemo(
     () => threads.find((t) => t.id === selectedId),
@@ -270,6 +285,7 @@ export function MessagesView({ useStore = useMessagesStore }: { useStore?: Messa
             <button
               type="button"
               aria-label="New message"
+              onClick={() => setComposeOpen(true)}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-surface text-gold transition-colors hover:bg-surface-raised"
             >
               <SquarePen size={15} />
@@ -305,6 +321,84 @@ export function MessagesView({ useStore = useMessagesStore }: { useStore?: Messa
       <div className={cn("min-h-0 w-full flex-col lg:flex", selectedId ? "flex" : "hidden lg:flex")}>
         <ThreadPanel thread={selectedThread} onBack={() => setSelectedId(null)} useStore={useStore} />
       </div>
+      <NewMessageDialog
+        open={composeOpen}
+        onOpenChange={setComposeOpen}
+        threadNames={threads.map((t) => t.name)}
+        onPick={startConversation}
+      />
     </div>
+  );
+}
+
+/** Artists with work on ArtSpace, plus support, offered when starting a conversation. */
+const contactNames = [...Array.from(new Set(collectorWorks.map((w) => w.artist))).sort(), "ArtSpace Support"];
+
+function NewMessageDialog({
+  open,
+  onOpenChange,
+  threadNames,
+  onPick,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  threadNames: string[];
+  onPick: (name: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const people = Array.from(new Set([...threadNames, ...contactNames])).filter((n) => n.toLowerCase().includes(q));
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next);
+        if (!next) setQuery("");
+      }}
+    >
+      <DialogContent className="sm:max-w-[440px]">
+        <DialogHeader>
+          <DialogTitle>New message</DialogTitle>
+          <DialogDescription>Pick someone to message.</DialogDescription>
+        </DialogHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 sm:px-7">
+          <div className="mb-3 flex items-center gap-2.5 rounded-xl border border-border bg-background px-3.5 py-2.5 focus-within:border-accent">
+            <Search size={14} className="flex-shrink-0 text-foreground-subtle" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by name"
+              aria-label="Search by name"
+              autoFocus
+              className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-subtle"
+            />
+          </div>
+          {people.length > 0 ? (
+            <ul className="flex flex-col">
+              {people.map((name) => (
+                <li key={name}>
+                  <button
+                    type="button"
+                    onClick={() => onPick(name)}
+                    className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-surface-raised"
+                  >
+                    <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-surface-overlay font-heading text-xs font-bold text-gold">
+                      {initialsFromName(name)}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-bold text-foreground">{name}</span>
+                    {threadNames.includes(name) && (
+                      <span className="flex-shrink-0 text-xs text-foreground-subtle">Existing chat</span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-8 text-center text-sm text-foreground-subtle">No one by that name.</p>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

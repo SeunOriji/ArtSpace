@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { createId } from "@/lib/utils";
+import { createId, initialsFromName } from "@/lib/utils";
 
 export interface SharedArtwork {
   title: string;
@@ -146,6 +146,8 @@ export interface MessagesState {
   threads: Thread[];
   sendMessage: (threadId: string, text: string) => void;
   markThreadRead: (threadId: string) => void;
+  /** Finds the conversation with this person, starting an empty one if there isn't one; returns its id. */
+  openThread: (name: string) => string;
   totalUnreadCount: () => number;
 }
 
@@ -175,6 +177,24 @@ export function createMessagesStore(storageKey: string, seed: Thread[]) {
           set((s) => ({
             threads: s.threads.map((t) => (t.id === threadId ? { ...t, unreadCount: 0 } : t)),
           })),
+
+        openThread: (name) => {
+          const existing = get().threads.find((t) => t.name.toLowerCase() === name.toLowerCase());
+          if (existing) return existing.id;
+          const thread: Thread = {
+            id: createId(),
+            name,
+            initials: initialsFromName(name),
+            isOnline: false,
+            timeLabel: "",
+            preview: "No messages yet",
+            previewIsMine: false,
+            unreadCount: 0,
+            messages: [],
+          };
+          set((s) => ({ threads: [thread, ...s.threads] }));
+          return thread.id;
+        },
 
         totalUnreadCount: () => get().threads.reduce((sum, t) => sum + t.unreadCount, 0),
       }),
