@@ -20,12 +20,10 @@ interface InteractionsState {
   commentsByWork: Record<string, WorkComment[]>;
   reportedWorkIds: Record<string, boolean>;
   savedWorkIds: Record<string, boolean>;
-  remindedDropIds: Record<string, boolean>;
   toggleLike: (workId: string) => void;
   addComment: (workId: string, text: string) => void;
   reportWork: (workId: string) => void;
   toggleSave: (workId: string) => void;
-  toggleDropReminder: (dropId: string) => void;
   reset: () => void;
   /** Loads the signed-in person's likes and saves on real works. */
   syncFromServer: () => Promise<void>;
@@ -36,7 +34,6 @@ const emptyInteractions = {
   commentsByWork: {},
   reportedWorkIds: {},
   savedWorkIds: {},
-  remindedDropIds: {},
 };
 
 export const useInteractionsStore = create<InteractionsState>()(
@@ -81,8 +78,6 @@ export const useInteractionsStore = create<InteractionsState>()(
           }, () => set((s) => ({ savedWorkIds: { ...s.savedWorkIds, [workId]: !next } })));
         }
       },
-      toggleDropReminder: (dropId) =>
-        set((s) => ({ remindedDropIds: { ...s.remindedDropIds, [dropId]: !s.remindedDropIds[dropId] } })),
       reset: () => set(emptyInteractions),
       syncFromServer: async () => {
         const { liked, saved } = await getMyInteractions();
