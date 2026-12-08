@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, CircleCheck, Plus, Video, X } from "lucide-react";
@@ -8,6 +9,15 @@ import { cn } from "@/lib/utils";
 
 const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/quicktime"];
 const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
+const MAX_SHOTS = 8;
+const MAX_SHOT_BYTES = 15 * 1024 * 1024;
+const STAGE_NAMES = ["Sketch", "Underpaint", "Layering", "Detail", "Finish"];
+
+interface ProcessShot {
+  id: string;
+  label: string;
+  url: string;
+}
 
 export function UploadWorkForm() {
   const router = useRouter();
@@ -18,6 +28,42 @@ export function UploadWorkForm() {
   const [processVideo, setProcessVideo] = useState<File | null>(null);
   const [note, setNote] = useState("");
   const [videoError, setVideoError] = useState<string | null>(null);
+  const shotInputRef = useRef<HTMLInputElement>(null);
+  const [shots, setShots] = useState<ProcessShot[]>([]);
+  const [shotError, setShotError] = useState<string | null>(null);
+
+  // Free the preview URLs when the form goes away.
+  const shotsRef = useRef(shots);
+  shotsRef.current = shots;
+  useEffect(() => () => shotsRef.current.forEach((s) => URL.revokeObjectURL(s.url)), []);
+
+  function handleShotsChange(e: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    const images = files.filter((f) => f.type.startsWith("image/") && f.size <= MAX_SHOT_BYTES);
+    const room = MAX_SHOTS - shots.length;
+    if (images.length < files.length) setShotError("Some files were skipped: shots must be images under 15MB.");
+    else if (images.length > room) setShotError(`You can add up to ${MAX_SHOTS} shots.`);
+    else setShotError(null);
+    const added = images.slice(0, room).map((file, i) => {
+      const index = shots.length + i;
+      return {
+        id: `${Date.now()}-${index}`,
+        label: STAGE_NAMES[index] ?? `Shot ${index + 1}`,
+        url: URL.createObjectURL(file),
+      };
+    });
+    setShots((list) => [...list, ...added]);
+  }
+
+  function handleRemoveShot(id: string) {
+    setShots((list) => {
+      const shot = list.find((s) => s.id === id);
+      if (shot) URL.revokeObjectURL(shot.url);
+      return list.filter((s) => s.id !== id);
+    });
+    setShotError(null);
+  }
 
   // A Proof-of-Craft video is how we verify a sellable work is genuinely the
   // artist's own — only enforced once the work can change hands for money.
@@ -289,7 +335,7 @@ export function UploadWorkForm() {
               <div>
                 <p className="font-heading text-sm font-bold text-foreground">Process timeline</p>
                 <p className="mt-0.5 text-xs font-medium text-foreground-subtle">
-                  Add progress shots from sketch to finish.
+                  Add progress shots from sketch to finish, in order.
                 </p>
               </div>
               <span className="flex-shrink-0 rounded-full border border-border-subtle bg-surface-overlay px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-foreground-muted">
@@ -297,24 +343,47 @@ export function UploadWorkForm() {
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
-              {["Sketch", "Underpaint", "Layering"].map((stage) => (
+              {shots.map((shot) => (
                 <div
-                  key={stage}
-                  className="relative aspect-square rounded-[10px] border border-border bg-gradient-to-br from-surface-overlay to-surface-raised"
+                  key={shot.id}
+                  className="group relative aspect-square overflow-hidden rounded-[10px] border border-border bg-gradient-to-br from-surface-overlay to-surface-raised"
                 >
+                  <Image src={shot.url} alt={shot.label} fill unoptimized className="object-cover" />
                   <span className="absolute bottom-1.5 left-1.5 rounded-full bg-background px-1.5 py-0.5 text-[9px] font-bold text-gold">
-                    {stage}
+                    {shot.label}
                   </span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${shot.label} shot`}
+                    onClick={() => handleRemoveShot(shot.id)}
+                    className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-background/85 text-foreground-muted transition-colors hover:text-red-400"
+                  >
+                    <X size={12} />
+                  </button>
                 </div>
               ))}
-              <button
-                type="button"
-                className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-dashed border-border-subtle text-foreground-muted transition-colors hover:border-accent/50 hover:text-accent"
-              >
-                <Plus size={20} />
-                <span className="text-[10px] font-bold">Add shot</span>
-              </button>
+              {shots.length < MAX_SHOTS && (
+                <button
+                  type="button"
+                  onClick={() => shotInputRef.current?.click()}
+                  className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-dashed border-border-subtle text-foreground-muted transition-colors hover:border-accent/50 hover:text-accent"
+                >
+                  <Plus size={20} />
+                  <span className="text-[10px] font-bold">
+                    {shots.length === 0 ? "Add shots" : `Add ${STAGE_NAMES[shots.length]?.toLowerCase() ?? "shot"}`}
+                  </span>
+                </button>
+              )}
+              <input
+                ref={shotInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                className="hidden"
+                onChange={handleShotsChange}
+              />
             </div>
+            {shotError && <p className="mt-2.5 text-xs text-red-400">{shotError}</p>}
           </div>
 
           <div className="rounded-2xl border border-border bg-surface p-5">
