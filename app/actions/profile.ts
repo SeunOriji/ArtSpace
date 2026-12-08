@@ -39,6 +39,7 @@ export async function updateProfile(_prev: FormState, form: FormData): Promise<F
   revalidatePath(`/u/${profile.username}`);
   revalidatePath(`/u/${username}`);
   revalidatePath("/collector/profile");
+  revalidatePath("/dashboard/portfolio");
   return { error: null, ok: true };
 }
 

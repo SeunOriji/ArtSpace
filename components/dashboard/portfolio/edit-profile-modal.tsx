@@ -16,6 +16,15 @@ import {
 import { cn, initialsFromName } from "@/lib/utils";
 import { resizeImage } from "@/lib/resize-image";
 import { useProfileStore, type ArtistProfile, type Availability } from "@/store/profile.store";
+import { updateProfile } from "@/app/actions/profile";
+import { normalizeUsername, usernameProblem, USERNAME_MAX } from "@/lib/username";
+
+/** The part of the profile saved on the server, where usernames are kept unique. */
+export interface AccountProfile {
+  username: string;
+  displayName: string;
+  bio: string;
+}
 
 const disciplines = [
   "Oil & mixed media",
@@ -34,9 +43,14 @@ const availabilityOptions = [
 
 const MAX_BIO_LENGTH = 280;
 
-export function EditProfileModal() {
+export function EditProfileModal({ account }: { account: AccountProfile | null }) {
   const [open, setOpen] = useState(false);
-  const saved = useProfileStore((st) => st.profile);
+  const stored = useProfileStore((st) => st.profile);
+  const saved: ArtistProfile = account
+    ? { ...stored, username: account.username, displayName: account.displayName || stored.displayName, bio: account.bio || stored.bio }
+    : stored;
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const saveProfile = useProfileStore((st) => st.saveProfile);
   const [form, setForm] = useState<ArtistProfile>(saved);
   const [imageError, setImageError] = useState<string | null>(null);
@@ -52,6 +66,7 @@ export function EditProfileModal() {
     if (next) {
       setForm(saved);
       setImageError(null);
+      setSaveError(null);
     }
     setOpen(next);
   }
@@ -70,10 +85,27 @@ export function EditProfileModal() {
     }
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  const username = normalizeUsername(form.username);
+  const usernameError = username === normalizeUsername(saved.username) ? null : usernameProblem(username);
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (form.displayName.trim().length < 2) return;
-    saveProfile({ ...form, displayName: form.displayName.trim(), username: form.username.trim() });
+    if (form.displayName.trim().length < 2 || usernameError) return;
+    const next = { ...form, displayName: form.displayName.trim(), username };
+
+    // Username, name and statement are public, so they're saved on the server,
+    // which refuses a username someone else already has.
+    if (account) {
+      setSaving(true);
+      const data = new FormData();
+      data.set("username", next.username);
+      data.set("displayName", next.displayName);
+      data.set("bio", next.bio);
+      const result = await updateProfile({ error: null }, data);
+      setSaving(false);
+      if (result.error) return setSaveError(result.error);
+    }
+    saveProfile(next);
     setOpen(false);
   }
 
@@ -165,14 +197,19 @@ export function EditProfileModal() {
 
               <Field label="Username">
                 <div className="flex items-center rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold focus-within:border-accent">
-                  <span className="text-foreground-subtle">artspace.art/</span>
+                  <span className="text-foreground-subtle">@</span>
                   <input
                     type="text"
                     value={form.username}
+                    maxLength={USERNAME_MAX + 1}
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-invalid={usernameError ? true : undefined}
                     onChange={(e) => set("username", e.target.value)}
                     className="min-w-0 flex-1 bg-transparent text-foreground outline-none"
                   />
                 </div>
+                {usernameError && <p className="mt-1.5 text-xs font-medium normal-case text-red-400">{usernameError}</p>}
               </Field>
 
               <Field label="Primary discipline">
@@ -258,9 +295,15 @@ export function EditProfileModal() {
           </div>
 
           <DialogFooter>
-            <span className="hidden text-xs font-medium text-foreground-subtle sm:inline">
-              Changes are saved to your public profile.
-            </span>
+            {saveError ? (
+              <span role="alert" className="text-xs font-medium text-red-400">
+                {saveError}
+              </span>
+            ) : (
+              <span className="hidden text-xs font-medium text-foreground-subtle sm:inline">
+                Changes are saved to your public profile.
+              </span>
+            )}
             <div className="flex w-full items-center gap-2.5 sm:w-auto">
               <DialogClose asChild>
                 <button
@@ -272,9 +315,10 @@ export function EditProfileModal() {
               </DialogClose>
               <button
                 type="submit"
-                className="flex-1 rounded-xl bg-accent px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-accent-hover sm:flex-none"
+                disabled={saving || Boolean(usernameError)}
+                className="flex-1 rounded-xl bg-accent px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
               >
-                Save changes
+                {saving ? "Saving…" : "Save changes"}
               </button>
             </div>
           </DialogFooter>

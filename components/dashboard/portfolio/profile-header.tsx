@@ -6,7 +6,7 @@ import Image from "next/image";
 import { cn, initialsFromName } from "@/lib/utils";
 import { useHasMounted } from "@/hooks/use-has-mounted";
 import { defaultProfile, useProfileStore } from "@/store/profile.store";
-import { EditProfileModal } from "./edit-profile-modal";
+import { EditProfileModal, type AccountProfile } from "./edit-profile-modal";
 
 const availabilityLabel = {
   open: { label: "Open to commissions", dot: "bg-emerald-400" },
@@ -14,10 +14,14 @@ const availabilityLabel = {
   closed: { label: "Closed to commissions", dot: "bg-foreground-subtle" },
 } as const;
 
-export function ProfileHeader() {
+/** `account` is the saved public profile (username, name, bio); the rest is still kept in this browser. */
+export function ProfileHeader({ account }: { account: AccountProfile | null }) {
   const hasMounted = useHasMounted();
   const stored = useProfileStore((s) => s.profile);
-  const profile = hasMounted ? stored : defaultProfile;
+  const local = hasMounted ? stored : defaultProfile;
+  const profile = account
+    ? { ...local, username: account.username, displayName: account.displayName || local.displayName, bio: account.bio || local.bio }
+    : local;
   const availability = availabilityLabel[profile.availability];
 
   return (
@@ -53,9 +57,9 @@ export function ProfileHeader() {
           </div>
 
           <div className="flex items-center gap-2 pb-1">
-            <EditProfileModal />
+            <EditProfileModal account={account} />
             <Link
-              href="/artists"
+              href={account ? `/u/${account.username}` : "/artists"}
               className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-raised"
             >
               View public page →
