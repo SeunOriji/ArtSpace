@@ -76,6 +76,8 @@ export async function createPost(_prev: FormState, form: FormData): Promise<Form
 
   revalidatePath(`/u/${profile.username}`);
   revalidatePath("/collector/profile");
+  revalidatePath("/collector");
+  revalidatePath("/dashboard/feed");
   return { error: null, ok: true };
 }
 
@@ -88,6 +90,8 @@ export async function deletePost(postId: string): Promise<FormState> {
   await asUser(userId, (sql) => [sql`delete from posts where id = ${postId} and author_id = ${userId}`]);
   if (profile) revalidatePath(`/u/${profile.username}`);
   revalidatePath("/collector/profile");
+  revalidatePath("/collector");
+  revalidatePath("/dashboard/feed");
   return { error: null, ok: true };
 }
 
