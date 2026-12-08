@@ -13,10 +13,12 @@ import {
   ShoppingBag,
   Sparkles,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, initialsFromName } from "@/lib/utils";
 import { useCollectorMessagesStore } from "@/store/collector-messages.store";
 import { useHasMounted } from "@/hooks/use-has-mounted";
 import { useSignOut } from "@/hooks/use-sign-out";
+import { useCollection } from "@/hooks/use-collection";
+import { useAuthStore } from "@/store/auth.store";
 
 export const collectorNavItems = [
   { label: "Discover", href: "/collector", icon: Compass },
@@ -34,6 +36,9 @@ export function CollectorSidebar() {
   const hasMounted = useHasMounted();
   const unreadMessagesCount = useCollectorMessagesStore((s) => s.totalUnreadCount());
   const handleLogout = useSignOut();
+  const userName = useAuthStore((s) => s.user?.name);
+  const collection = useCollection();
+  const collectorName = (hasMounted && userName) || "Chidi Eze";
 
   return (
     <aside className="hidden h-screen w-[236px] flex-shrink-0 flex-col border-r border-border bg-surface lg:flex">
@@ -81,11 +86,13 @@ export function CollectorSidebar() {
       <div className="p-3">
         <div className="flex items-center gap-3 rounded-2xl bg-surface-raised p-3">
           <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-surface-overlay font-heading text-xs font-extrabold text-gold">
-            CE
+            {initialsFromName(collectorName)}
           </span>
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-foreground">Chidi Eze</p>
-            <p className="truncate text-xs text-foreground-subtle">Collector · 6 works</p>
+            <p className="truncate text-sm font-bold text-foreground">{collectorName}</p>
+            <p className="truncate text-xs text-foreground-subtle">
+              Collector · {collection.length} {collection.length === 1 ? "work" : "works"}
+            </p>
           </div>
         </div>
       </div>
