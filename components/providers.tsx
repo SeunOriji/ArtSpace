@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useAuthStore } from "@/store/auth.store";
 import { useNotificationsStore } from "@/store/notifications.store";
 import { useCommissionsStore } from "@/store/commissions.store";
+import { useCollectorCommissionsStore } from "@/store/collector-commissions.store";
 import { useInteractionsStore } from "@/store/interactions.store";
 import { useMessagesStore } from "@/store/messages.store";
 import { useCollectorMessagesStore } from "@/store/collector-messages.store";
@@ -22,6 +23,7 @@ function useRehydratePersistedStores() {
     useAuthStore.persist.rehydrate();
     useNotificationsStore.persist.rehydrate();
     useCommissionsStore.persist.rehydrate();
+    useCollectorCommissionsStore.persist.rehydrate();
     useInteractionsStore.persist.rehydrate();
     useMessagesStore.persist.rehydrate();
     useCollectorMessagesStore.persist.rehydrate();
