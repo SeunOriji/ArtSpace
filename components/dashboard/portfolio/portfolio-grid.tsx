@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, LayoutGrid, List, Plus } from "lucide-react";
+import { Check, ChevronDown, LayoutGrid, List, Plus } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { artworks } from "@/lib/artworks";
 import { WorkCard, type Work } from "./work-card";
@@ -94,9 +100,31 @@ const tabs = [
 
 type TabKey = (typeof tabs)[number]["key"];
 
+// `works` is listed newest first.
+const sortOptions = [
+  { key: "newest", label: "Newest first", sort: (list: Work[]) => list },
+  { key: "oldest", label: "Oldest first", sort: (list: Work[]) => [...list].reverse() },
+  { key: "price-high", label: "Price: high to low", sort: (list: Work[]) => byPrice(list, -1) },
+  { key: "price-low", label: "Price: low to high", sort: (list: Work[]) => byPrice(list, 1) },
+  { key: "liked", label: "Most liked", sort: (list: Work[]) => [...list].sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0)) },
+] as const;
+
+type SortKey = (typeof sortOptions)[number]["key"];
+
+/** Sorts by price, with unpriced works (drafts) last either way. */
+function byPrice(list: Work[], direction: 1 | -1) {
+  return [...list].sort((a, b) => {
+    if (a.price === undefined) return 1;
+    if (b.price === undefined) return -1;
+    return (a.price - b.price) * direction;
+  });
+}
+
 export function PortfolioGrid() {
   const [activeTab, setActiveTab] = useState<TabKey>("all");
   const [view, setView] = useState<"grid" | "list">("grid");
+  const [sortKey, setSortKey] = useState<SortKey>("newest");
+  const sortOption = sortOptions.find((o) => o.key === sortKey) ?? sortOptions[0];
 
   const counts: Record<TabKey, number> = {
     all: works.length,
@@ -105,7 +133,7 @@ export function PortfolioGrid() {
     draft: works.filter((w) => w.status === "draft").length,
   };
 
-  const filtered = activeTab === "all" ? works : works.filter((w) => w.status === activeTab);
+  const filtered = sortOption.sort(activeTab === "all" ? works : works.filter((w) => w.status === activeTab));
 
   return (
     <div>
@@ -129,13 +157,26 @@ export function PortfolioGrid() {
         </nav>
 
         <div className="flex items-center gap-2 pb-2.5">
-          <button
-            type="button"
-            className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground-muted transition-colors hover:text-foreground"
-          >
-            Newest first
-            <ChevronDown size={13} />
-          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Sort: ${sortOption.label}`}
+                className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground-muted transition-colors hover:text-foreground"
+              >
+                {sortOption.label}
+                <ChevronDown size={13} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {sortOptions.map((o) => (
+                <DropdownMenuItem key={o.key} onClick={() => setSortKey(o.key)}>
+                  <Check size={14} className={o.key === sortKey ? "text-accent" : "invisible"} />
+                  {o.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <div className="flex overflow-hidden rounded-lg border border-border">
             <button
               type="button"
