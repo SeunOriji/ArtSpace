@@ -39,7 +39,7 @@ const csp = [
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} ${list(clerk.script)}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${list([...imageHosts, ...clerk.img])}`,
-  "media-src 'self' blob:",
+  `media-src 'self' blob: ${list([blobHost])}`,
   "font-src 'self'",
   `connect-src 'self'${isDev ? " ws:" : ""} ${list([...clerk.connect, "https://vercel.com/api/blob/"])}`,
   `frame-src ${list(clerk.frame)}`,
