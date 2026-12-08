@@ -21,6 +21,7 @@ function formatNaira(amount: number): string {
 
 function RequestCard({ request }: { request: CommissionRequest }) {
   const decline = useCommissionsStore((s) => s.decline);
+  const hasDraft = useCommissionsStore((s) => request.id in s.quoteDrafts);
   const isNew = request.status === "new";
   const [isQuoteOpen, setIsQuoteOpen] = useState(false);
 
@@ -60,7 +61,7 @@ function RequestCard({ request }: { request: CommissionRequest }) {
                 onClick={() => setIsQuoteOpen(true)}
                 className="rounded-lg bg-accent px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-accent-hover"
               >
-                Send a quote
+                {hasDraft ? "Finish quote draft" : "Send a quote"}
               </button>
             )}
             <Link
@@ -82,7 +83,7 @@ function RequestCard({ request }: { request: CommissionRequest }) {
         </div>
       </div>
 
-      {isNew && <SendQuoteModal request={request} open={isQuoteOpen} onOpenChange={setIsQuoteOpen} />}
+      {isNew && isQuoteOpen && <SendQuoteModal request={request} open={isQuoteOpen} onOpenChange={setIsQuoteOpen} />}
     </div>
   );
 }

@@ -276,6 +276,9 @@ interface CommissionsState {
   active: ActiveCommission[];
   completed: CompletedCommission[];
   settings: CommissionSettings;
+  /** Unsent quotes, by request id. */
+  quoteDrafts: Record<string, CommissionQuote>;
+  saveQuoteDraft: (id: string, quote: CommissionQuote) => void;
   sendQuote: (id: string, quote: CommissionQuote) => void;
   decline: (id: string) => void;
   advanceMilestone: (commissionId: string) => void;
@@ -290,11 +293,19 @@ export const useCommissionsStore = create<CommissionsState>()(
       active: seedActive,
       completed: seedCompleted,
       settings: seedSettings,
+      quoteDrafts: {},
+
+      saveQuoteDraft: (id, quote) => set((s) => ({ quoteDrafts: { ...s.quoteDrafts, [id]: quote } })),
 
       sendQuote: (id, quote) =>
-        set((s) => ({
-          requests: s.requests.map((r) => (r.id === id ? { ...r, status: "quoted", quote } : r)),
-        })),
+        set((s) => {
+          const quoteDrafts = { ...s.quoteDrafts };
+          delete quoteDrafts[id];
+          return {
+            requests: s.requests.map((r) => (r.id === id ? { ...r, status: "quoted", quote } : r)),
+            quoteDrafts,
+          };
+        }),
 
       decline: (id) =>
         set((s) => ({
