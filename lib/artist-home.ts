@@ -69,7 +69,7 @@ export async function getArtistHome(userId: string): Promise<ArtistHome> {
     {
       label: `Publish ${PORTFOLIO_TARGET} works to your portfolio`,
       subtitle: `${Math.min(published, PORTFOLIO_TARGET)} of ${PORTFOLIO_TARGET} published`,
-      action: { label: published ? "Add more" : "Add a work", href: "/dashboard/portfolio" },
+      action: { label: published ? "Add more" : "Add a work", href: "/dashboard/portfolio/new" },
       done: published >= PORTFOLIO_TARGET,
     },
     {

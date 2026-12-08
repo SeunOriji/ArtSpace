@@ -10,87 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { artworks } from "@/lib/artworks";
 import { WorkCard, type Work } from "./work-card";
-
-/** Shown in the signed-out demo only. */
-const sampleWorks: Work[] = [
-  {
-    id: "1",
-    title: "Harmattan Dusk",
-    medium: "Oil on canvas · 90×120cm",
-    status: "for-sale",
-    price: 620_000,
-    limited: { sold: 5, total: 20 },
-    likes: 284,
-    image: artworks[20]?.image,
-    imageLarge: artworks[20]?.imageLarge,
-    comments: [
-      { id: "c1-1", author: "Tunde A.", authorInitials: "TA", text: "The light in this is incredible.", timeLabel: "2d ago" },
-      { id: "c1-2", author: "Naomi K.", authorInitials: "NK", text: "Is this part of the Harmattan series?", timeLabel: "1d ago" },
-    ],
-  },
-  {
-    id: "2",
-    title: "Reclaimed Throne",
-    medium: "Mixed media · 100×140cm",
-    status: "for-sale",
-    price: 1_200_000,
-    likes: 412,
-    image: artworks[21]?.image,
-    imageLarge: artworks[21]?.imageLarge,
-    comments: [
-      { id: "c2-1", author: "Chidi O.", authorInitials: "CO", text: "This needs to be in a gallery.", timeLabel: "5h ago" },
-    ],
-  },
-  {
-    id: "3",
-    title: "Movement No. 4",
-    medium: "Oil & mixed media",
-    status: "sold",
-    price: 480_000,
-    likes: 156,
-    image: artworks[22]?.image,
-    imageLarge: artworks[22]?.imageLarge,
-  },
-  {
-    id: "4",
-    title: "Lagos Lines",
-    medium: "Custom · made to order",
-    status: "commission",
-    price: 250_000,
-    priceLabel: "From",
-    likes: 73,
-    image: artworks[23]?.image,
-    imageLarge: artworks[23]?.imageLarge,
-  },
-  {
-    id: "5",
-    title: "Ancestral Gold",
-    medium: "Acrylic · 80×80cm",
-    status: "for-sale",
-    price: 540_000,
-    likes: 198,
-    image: artworks[24]?.image,
-    imageLarge: artworks[24]?.imageLarge,
-  },
-  {
-    id: "6",
-    title: "Untitled (River)",
-    medium: "Not published",
-    status: "draft",
-  },
-  {
-    id: "7",
-    title: "Market Day",
-    medium: "Oil on linen · 70×90cm",
-    status: "for-sale",
-    price: 390_000,
-    likes: 91,
-    image: artworks[25]?.image,
-    imageLarge: artworks[25]?.imageLarge,
-  },
-];
 
 const tabs = [
   { key: "all", label: "All works" },
@@ -122,9 +42,8 @@ function byPrice(list: Work[], direction: 1 | -1) {
   });
 }
 
-/** The artist's works, or the sample portfolio when `works` isn't given (signed-out demo). */
-export function PortfolioGrid({ works: savedWorks }: { works?: Work[] }) {
-  const works = savedWorks ?? sampleWorks;
+/** The artist's works, newest first. */
+export function PortfolioGrid({ works = [] }: { works?: Work[] }) {
   const [activeTab, setActiveTab] = useState<TabKey>("all");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [sortKey, setSortKey] = useState<SortKey>("newest");
