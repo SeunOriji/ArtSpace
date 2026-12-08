@@ -140,10 +140,14 @@ function PayoutSection() {
   const currency = draftCurrency ?? (hasMounted ? storedCurrency : "NGN");
   const [saved, flashSaved] = useSavedFlash();
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!provider) return;
-    setPayout(provider, currency);
+    setError(null);
+    const problem = await setPayout(provider, currency);
+    if (problem) return setError(problem);
     flashSaved();
   }
 
@@ -189,8 +193,13 @@ function PayoutSection() {
             ))}
           </select>
         </label>
-        <div>
+        <div className="flex flex-wrap items-center gap-3">
           <SaveButton saved={saved} disabled={!provider} />
+          {error && (
+            <p role="alert" className="text-xs text-red-400">
+              {error}
+            </p>
+          )}
         </div>
       </form>
     </Panel>
@@ -242,7 +251,10 @@ function NotificationsSection() {
   const toggle = useSettingsStore((s) => s.toggleNotification);
 
   return (
-    <Panel title="Email notifications" description="Changes save as soon as you tick or untick a box.">
+    <Panel
+      title="Email notifications"
+      description="Saved to your account as you tick or untick. ArtSpace doesn't send email yet; these apply once it does."
+    >
       <ul className="flex flex-col gap-3">
         {notificationOptions.map((o) => (
           <li key={o.key}>

@@ -1,26 +1,59 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import {
+  getMySettings,
+  saveMySettings,
+  type AccountSettings,
+  type NotificationKey,
+  type PayoutProvider,
+} from "@/app/actions/account";
 
-export type PayoutProvider = "paystack" | "stripe";
-export type NotificationKey = "sales" | "commissions" | "comments" | "events";
+export type { NotificationKey, PayoutProvider };
 
-interface SettingsState {
-  payoutProvider: PayoutProvider | null;
-  payoutCurrency: "NGN" | "USD" | "GBP";
-  notifications: Record<NotificationKey, boolean>;
-  setPayout: (provider: PayoutProvider, currency: SettingsState["payoutCurrency"]) => void;
+interface SettingsState extends AccountSettings {
+  loaded: boolean;
+  load: () => Promise<void>;
+  setPayout: (provider: PayoutProvider, currency: AccountSettings["payoutCurrency"]) => Promise<string | null>;
   toggleNotification: (key: NotificationKey) => void;
+  reset: () => void;
 }
 
-export const useSettingsStore = create<SettingsState>()(
-  persist(
-    (set) => ({
-      payoutProvider: null,
-      payoutCurrency: "NGN",
-      notifications: { sales: true, commissions: true, comments: true, events: false },
-      setPayout: (payoutProvider, payoutCurrency) => set({ payoutProvider, payoutCurrency }),
-      toggleNotification: (key) => set((s) => ({ notifications: { ...s.notifications, [key]: !s.notifications[key] } })),
-    }),
-    { name: "artspace-settings", skipHydration: true }
-  )
-);
+const defaults: AccountSettings = {
+  notifications: { sales: true, commissions: true, comments: true, events: false },
+  payoutProvider: null,
+  payoutCurrency: "NGN",
+};
+
+const pick = (s: SettingsState): AccountSettings => ({
+  notifications: s.notifications,
+  payoutProvider: s.payoutProvider,
+  payoutCurrency: s.payoutCurrency,
+});
+
+/** The signed-in person's settings, saved to their account. Changes show at once and undo if saving fails. */
+export const useSettingsStore = create<SettingsState>()((set, get) => {
+  async function save(next: AccountSettings) {
+    const before = pick(get());
+    set(next);
+    try {
+      const result = await saveMySettings(next);
+      if (result.ok) return null;
+      set(before);
+      return result.error;
+    } catch {
+      set(before);
+      return "Couldn't save. Check your connection.";
+    }
+  }
+
+  return {
+    ...defaults,
+    loaded: false,
+    load: async () => set({ ...(await getMySettings()), loaded: true }),
+    setPayout: (payoutProvider, payoutCurrency) => save({ ...pick(get()), payoutProvider, payoutCurrency }),
+    toggleNotification: (key) => {
+      const s = get();
+      void save({ ...pick(s), notifications: { ...s.notifications, [key]: !s.notifications[key] } });
+    },
+    reset: () => set({ ...defaults, loaded: false }),
+  };
+});

@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Check, Heart, MessageCircle, Share2, Tag, UserPlus } from "lucide-react";
+import Link from "next/link";
+import { Check, Heart, MessageCircle, Palette, Share2, UserPlus } from "lucide-react";
+import { Avatar } from "@/components/profile/avatar";
 import { cn } from "@/lib/utils";
 import {
   useNotificationsStore,
@@ -14,14 +16,14 @@ const filters: { key: "all" | NotificationCategory; label: string }[] = [
   { key: "all", label: "All" },
   { key: "likes", label: "Likes" },
   { key: "comments", label: "Comments" },
-  { key: "shares", label: "Shares & tags" },
-  { key: "sales", label: "Sales" },
+  { key: "sales", label: "Orders" },
+  { key: "commissions", label: "Commissions" },
 ];
 
 const typeBadge: Record<Notification["type"], { icon: typeof Heart; className: string }> = {
   sale: { icon: Check, className: "bg-emerald-500 text-background" },
   comment: { icon: MessageCircle, className: "bg-blue-500 text-white" },
-  tag: { icon: Tag, className: "bg-gold text-background" },
+  tag: { icon: Palette, className: "bg-gold text-background" },
   like: { icon: Heart, className: "bg-rose-500 text-white" },
   share: { icon: Share2, className: "bg-teal-500 text-white" },
   follow: { icon: UserPlus, className: "bg-accent text-white" },
@@ -29,28 +31,27 @@ const typeBadge: Record<Notification["type"], { icon: typeof Heart; className: s
 
 function NotificationRow({ notification }: { notification: Notification }) {
   const markRead = useNotificationsStore((s) => s.markRead);
-  const followBack = useNotificationsStore((s) => s.followBack);
-  const followed = useNotificationsStore((s) => s.followedBackIds[notification.id] ?? false);
   const badge = typeBadge[notification.type];
   const Icon = badge.icon;
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
+    <Link
+      href={notification.href}
       onClick={() => markRead(notification.id)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") markRead(notification.id);
-      }}
       className={cn(
-        "flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border px-4 py-3.5 text-left transition-colors",
+        "flex w-full items-center gap-3.5 rounded-2xl border px-4 py-3.5 text-left transition-colors",
         notification.read
           ? "border-border-subtle bg-surface hover:bg-surface-raised"
           : "border-accent bg-surface-raised"
       )}
     >
-      <span className="relative flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-surface-overlay font-heading text-sm font-bold text-gold">
-        {notification.actorInitials}
+      <span className="relative flex-shrink-0">
+        <Avatar
+          name={notification.actorName}
+          url={notification.actorAvatar}
+          sizes="44px"
+          className="h-11 w-11 rounded-full bg-surface-overlay font-heading text-sm font-bold text-gold"
+        />
         <span
           className={cn(
             "absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-surface",
@@ -72,37 +73,17 @@ function NotificationRow({ notification }: { notification: Notification }) {
         <p className="mt-1 text-xs font-medium text-foreground-subtle">{notification.timeLabel}</p>
       </div>
 
-      {notification.isFollow ? (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            followBack(notification.id);
-          }}
-          disabled={followed}
-          className={cn(
-            "flex-shrink-0 rounded-lg px-4 py-2.5 text-xs font-bold transition-colors",
-            followed
-              ? "cursor-default bg-surface-overlay text-foreground-subtle"
-              : "bg-accent text-white hover:bg-accent-hover"
-          )}
-        >
-          {followed ? "Following" : "Follow back"}
-        </button>
-      ) : (
-        notification.thumbnail && (
-          <span className="relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-xl border border-border bg-gradient-to-br from-surface-overlay to-surface-raised">
-            {notification.image && (
-              <Image src={notification.image} alt="" fill sizes="44px" className="object-cover" />
-            )}
-          </span>
-        )
+      {notification.thumbnail && (
+        <span className="relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-xl border border-border bg-gradient-to-br from-surface-overlay to-surface-raised">
+          {notification.image && <Image src={notification.image} alt="" fill sizes="44px" className="object-cover" />}
+        </span>
       )}
-    </div>
+    </Link>
   );
 }
 
 export function NotificationsList() {
+  const loaded = useNotificationsStore((s) => s.loaded);
   const notifications = useNotificationsStore((s) => s.notifications);
   const markAllRead = useNotificationsStore((s) => s.markAllRead);
   const unreadCount = useNotificationsStore((s) => s.unreadCount());
@@ -126,7 +107,7 @@ export function NotificationsList() {
             )}
           </div>
           <p className="mt-1.5 text-sm text-foreground-muted">
-            Every like, comment, share, tag and sale on your work.
+            Likes, comments, orders and commissions, as they happen.
           </p>
         </div>
         <button
@@ -179,8 +160,16 @@ export function NotificationsList() {
         </div>
       )}
 
-      {filtered.length === 0 && (
-        <p className="mt-12 text-center text-sm text-foreground-subtle">No notifications in this category yet.</p>
+      {!loaded ? (
+        <p className="mt-12 text-center text-sm text-foreground-subtle">Loading notifications…</p>
+      ) : (
+        filtered.length === 0 && (
+          <p className="mt-12 text-center text-sm text-foreground-subtle">
+            {notifications.length === 0
+              ? "Nothing yet. Likes, comments, orders and commission requests show up here."
+              : "Nothing in this category yet."}
+          </p>
+        )
       )}
     </div>
   );

@@ -112,14 +112,15 @@ export const ensureCurrentProfile = cache(async (): Promise<Profile | null> => {
   for (let attempt = 0; attempt < 8; attempt++) {
     const candidate = attempt === 0 ? base : `${base}${Math.floor(1000 + Math.random() * 9000)}`;
     try {
-      const [rows] = await asUser(user.id, (sql) => [
+      await asUser(user.id, (sql) => [
         sql`insert into profiles (user_id, username, role, display_name)
             values (${user.id}, ${candidate}, ${role}, ${displayName})
-            on conflict (user_id) do nothing
-            returning *`,
+            on conflict (user_id) do nothing`,
       ]);
-      if (rows[0]) return toProfile(rows[0]);
-      return await getProfileById(user.id); // created by a parallel request
+      // Read it back with the owner connection (getProfileById is cached as "none" for this request).
+      // A parallel request may have created it first, which is fine.
+      const [created] = await db()`select * from profiles where user_id = ${user.id}`;
+      return created ? toProfile(created) : null;
     } catch (err) {
       if (!isUniqueViolation(err, "profiles_username_key")) throw err;
     }

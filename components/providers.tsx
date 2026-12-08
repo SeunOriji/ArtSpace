@@ -23,17 +23,15 @@ import { LightboxProvider } from "@/components/artwork-lightbox";
 // server/client hydration mismatch.
 function useRehydratePersistedStores() {
   useEffect(() => {
-    useNotificationsStore.persist.rehydrate();
     useCommissionsStore.persist.rehydrate();
     useInteractionsStore.persist.rehydrate();
     useCartStore.persist.rehydrate();
-    useSettingsStore.persist.rehydrate();
-    useVerificationStore.persist.rehydrate();
     useProfileStore.persist.rehydrate();
   }, []);
 }
 
-// Likes, saves, messages, commissions, orders and bookings live in the database: load them for whoever is signed in,
+// Everything personal (likes, saves, messages, commissions, orders, bookings, notifications, settings)
+// lives in the database: load them for whoever is signed in,
 // and check the inbox every half minute so the unread badge stays current.
 function useSyncInteractions() {
   const { isLoaded, userId } = useAuth();
@@ -44,7 +42,12 @@ function useSyncInteractions() {
     useCollectorCommissionsStore.getState().clear();
     useOrdersStore.getState().clear();
     useEventBookingsStore.getState().clear();
+    useNotificationsStore.getState().reset();
+    useSettingsStore.getState().reset();
+    useVerificationStore.getState().reset();
     if (!userId) return;
+    void useSettingsStore.getState().load().catch(() => {});
+    void useVerificationStore.getState().load().catch(() => {});
     void useInteractionsStore.getState().syncFromServer().catch(() => {});
     void useEventBookingsStore.getState().load().catch(() => {});
     const refreshInbox = () => {
@@ -53,6 +56,7 @@ function useSyncInteractions() {
       void useCommissionsStore.getState().load().catch(() => {});
       void useCollectorCommissionsStore.getState().load().catch(() => {});
       void useOrdersStore.getState().load().catch(() => {});
+      void useNotificationsStore.getState().load().catch(() => {});
     };
     refreshInbox();
     const timer = window.setInterval(refreshInbox, 30_000);
