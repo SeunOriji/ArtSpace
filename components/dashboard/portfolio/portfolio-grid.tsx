@@ -13,7 +13,8 @@ import { cn } from "@/lib/utils";
 import { artworks } from "@/lib/artworks";
 import { WorkCard, type Work } from "./work-card";
 
-const works: Work[] = [
+/** Shown in the signed-out demo only. */
+const sampleWorks: Work[] = [
   {
     id: "1",
     title: "Harmattan Dusk",
@@ -94,6 +95,7 @@ const works: Work[] = [
 const tabs = [
   { key: "all", label: "All works" },
   { key: "for-sale", label: "For sale" },
+  { key: "showcase", label: "Not for sale" },
   { key: "sold", label: "Sold" },
   { key: "draft", label: "Drafts" },
 ] as const;
@@ -120,7 +122,9 @@ function byPrice(list: Work[], direction: 1 | -1) {
   });
 }
 
-export function PortfolioGrid() {
+/** The artist's works, or the sample portfolio when `works` isn't given (signed-out demo). */
+export function PortfolioGrid({ works: savedWorks }: { works?: Work[] }) {
+  const works = savedWorks ?? sampleWorks;
   const [activeTab, setActiveTab] = useState<TabKey>("all");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [sortKey, setSortKey] = useState<SortKey>("newest");
@@ -129,6 +133,7 @@ export function PortfolioGrid() {
   const counts: Record<TabKey, number> = {
     all: works.length,
     "for-sale": works.filter((w) => w.status === "for-sale").length,
+    showcase: works.filter((w) => w.status === "showcase").length,
     sold: works.filter((w) => w.status === "sold").length,
     draft: works.filter((w) => w.status === "draft").length,
   };
