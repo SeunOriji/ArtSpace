@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Download, FileSpreadsheet, FileText, Mail } from "lucide-react";
+import { Check, Download, FileSpreadsheet, FileText } from "lucide-react";
 import {
   Dialog,
   DialogClose,
@@ -14,33 +14,33 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { stats, topWorks, sources } from "@/components/dashboard/analytics/analytics-view";
 
-type RangeKey = "7d" | "30d" | "90d" | "custom";
 type Format = "pdf" | "csv";
-type SectionKey = "overview" | "revenue" | "topWorks" | "audience" | "transactions";
+type SectionKey = "overview" | "revenue" | "topWorks" | "transactions";
 
-const rangeOptions: { key: RangeKey; label: string }[] = [
-  { key: "7d", label: "Last 7 days" },
-  { key: "30d", label: "Last 30 days" },
-  { key: "90d", label: "Last 90 days" },
-  { key: "custom", label: "Custom" },
-];
-
-const rangeFileSuffix: Record<RangeKey, string> = {
-  "7d": "Jul10-Jul16",
-  "30d": "Jun18-Jul16",
-  "90d": "Apr18-Jul16",
-  custom: "Custom-Range",
-};
+/** What the report contains, for the range the Analytics page is showing. */
+export interface ReportData {
+  rangeLabel: string;
+  fileSuffix: string;
+  overview: [string, string][];
+  revenue: [string, string][];
+  topWorks: [string, string][];
+  transactions: [string, string][];
+}
 
 const sectionOptions: { key: SectionKey; label: string; hint?: string }[] = [
-  { key: "overview", label: "Overview stats", hint: "views, followers, sales, revenue" },
-  { key: "revenue", label: "Revenue breakdown", hint: "sales vs. commissions" },
+  { key: "overview", label: "Overview", hint: "likes, comments, works sold, revenue" },
+  { key: "revenue", label: "Revenue breakdown", hint: "sales and commissions" },
   { key: "topWorks", label: "Top performing works" },
-  { key: "audience", label: "Audience & traffic sources" },
-  { key: "transactions", label: "Individual transactions", hint: "for bookkeeping" },
+  { key: "transactions", label: "Individual sales", hint: "for bookkeeping" },
 ];
+
+const sectionTitle: Record<SectionKey, string> = {
+  overview: "Overview",
+  revenue: "Revenue",
+  topWorks: "Top performing works",
+  transactions: "Sales",
+};
 
 function escapePdfText(text: string): string {
   return text
@@ -89,38 +89,26 @@ function buildCsvBlob(rows: string[][]): Blob {
   return new Blob([csv], { type: "text/csv" });
 }
 
-function buildReportRows(selected: Set<SectionKey>): string[][] {
-  const rows: string[][] = [["Section", "Metric", "Value"]];
-  if (selected.has("overview")) {
-    for (const s of stats) rows.push(["Overview", s.label, `${s.value} (${s.delta})`]);
-  }
-  if (selected.has("revenue")) {
-    rows.push(["Revenue", "Sales vs. commissions", "See chart on Analytics page"]);
-  }
-  if (selected.has("topWorks")) {
-    for (const w of topWorks) rows.push(["Top performing works", w.title, `${w.revenue} · ${w.views} views`]);
-  }
-  if (selected.has("audience")) {
-    for (const s of sources) rows.push(["Audience & traffic sources", s.label, `${s.pct}%`]);
-  }
-  if (selected.has("transactions")) {
-    rows.push(["Individual transactions", "Full ledger", "Not included in this export"]);
+function buildReportRows(report: ReportData, selected: Set<SectionKey>): string[][] {
+  const rows: string[][] = [["Section", "Item", "Value"]];
+  for (const { key } of sectionOptions) {
+    if (!selected.has(key)) continue;
+    const list = report[key];
+    if (list.length === 0) rows.push([sectionTitle[key], "None in this period", ""]);
+    for (const [item, value] of list) rows.push([sectionTitle[key], item, value]);
   }
   return rows;
 }
 
-export function ExportReportModal() {
+export function ExportReportModal({ report }: { report: ReportData }) {
   const [open, setOpen] = useState(false);
-  const [range, setRange] = useState<RangeKey>("30d");
   const [sections, setSections] = useState<Record<SectionKey, boolean>>({
     overview: true,
     revenue: true,
     topWorks: true,
-    audience: true,
     transactions: false,
   });
   const [format, setFormat] = useState<Format>("pdf");
-  const [emailCopy, setEmailCopy] = useState(false);
   const user = useCurrentUser();
 
   const selectedSections = useMemo(
@@ -130,9 +118,8 @@ export function ExportReportModal() {
   const selectedCount = selectedSections.size;
 
   const nameSlug = (user?.name ?? "Guest").trim().replace(/[^A-Za-z0-9_-]+/g, "-") || "Guest";
-  const filename = `ArtSpace_Report_${nameSlug}_${rangeFileSuffix[range]}.${format}`;
-  const estimatedKb = 80 + selectedCount * 90;
-  const rows = buildReportRows(selectedSections);
+  const filename = `ArtSpace_Report_${nameSlug}_${report.fileSuffix}.${format}`;
+  const rows = buildReportRows(report, selectedSections);
 
   function toggleSection(key: SectionKey) {
     setSections((s) => ({ ...s, [key]: !s[key] }));
@@ -143,7 +130,7 @@ export function ExportReportModal() {
       format === "pdf"
         ? buildPdfBlob("ArtSpace Analytics Report", [
             `Artist: ${user?.name ?? "Guest"}`,
-            `Range: ${rangeOptions.find((r) => r.key === range)?.label ?? range}`,
+            `Range: ${report.rangeLabel}`,
             "",
             ...rows.slice(1).map((r) => `${r[0]} — ${r[1]}: ${r[2]}`),
           ])
@@ -176,33 +163,11 @@ export function ExportReportModal() {
         <div className="flex h-full min-h-0 flex-col">
           <DialogHeader>
             <DialogTitle>Export report</DialogTitle>
-            <DialogDescription>A downloadable summary of your ArtSpace performance.</DialogDescription>
+            <DialogDescription>A summary of your ArtSpace activity, {report.rangeLabel.toLowerCase()}. Change the range on the Analytics page.</DialogDescription>
           </DialogHeader>
 
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 sm:px-7">
             <div className="flex flex-col gap-6">
-              {/* Date range */}
-              <div>
-                <p className="mb-2.5 text-xs font-bold uppercase tracking-wide text-foreground-muted">Date range</p>
-                <div className="flex flex-wrap gap-2">
-                  {rangeOptions.map((r) => (
-                    <button
-                      key={r.key}
-                      type="button"
-                      onClick={() => setRange(r.key)}
-                      className={cn(
-                        "rounded-lg px-3.5 py-2.5 text-xs font-bold transition-colors",
-                        range === r.key
-                          ? "border-[1.5px] border-accent bg-surface-raised text-foreground"
-                          : "border border-border bg-background text-foreground-muted hover:text-foreground"
-                      )}
-                    >
-                      {r.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               {/* Sections */}
               <div>
                 <p className="mb-2.5 text-xs font-bold uppercase tracking-wide text-foreground-muted">
@@ -278,36 +243,6 @@ export function ExportReportModal() {
                 </div>
               </div>
 
-              {/* Email delivery */}
-              <button
-                type="button"
-                onClick={() => setEmailCopy((v) => !v)}
-                className="flex items-center justify-between rounded-xl border border-border bg-background px-4 py-3.5 text-left"
-              >
-                <span className="flex items-center gap-3">
-                  <Mail size={18} className="text-foreground-subtle" />
-                  <span>
-                    <span className="block text-sm font-semibold text-foreground">Also email a copy</span>
-                    <span className="block text-xs font-medium text-foreground-subtle">
-                      {user?.email ?? "you@artspace.art"}
-                    </span>
-                  </span>
-                </span>
-                <span
-                  className={cn(
-                    "relative h-[25px] w-[44px] flex-shrink-0 rounded-full transition-colors",
-                    emailCopy ? "bg-accent" : "bg-surface-overlay"
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "absolute top-[3px] h-[19px] w-[19px] rounded-full bg-white transition-all",
-                      emailCopy ? "left-[22px]" : "left-[3px]"
-                    )}
-                  />
-                </span>
-              </button>
-
               {/* Preview */}
               <div className="flex items-center gap-3 rounded-xl border border-border bg-surface-raised p-4">
                 <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-background">
@@ -320,7 +255,7 @@ export function ExportReportModal() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-bold text-foreground">{filename}</p>
                   <p className="text-xs font-medium text-foreground-subtle">
-                    Estimated size: ~{estimatedKb} KB · {format === "pdf" ? "1 page" : `${rows.length} rows`}
+                    {rows.length - 1} line{rows.length === 2 ? "" : "s"}
                   </p>
                 </div>
               </div>
