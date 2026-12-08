@@ -1,0 +1,109 @@
+import "server-only";
+import { cache } from "react";
+import { currentUser } from "@clerk/nextjs/server";
+import { asUser, db, isUniqueViolation } from "@/lib/db";
+import { isRole, type PublicUserMetadata } from "@/lib/roles";
+import { normalizeUsername, usernameProblem, USERNAME_MAX } from "@/lib/username";
+
+export interface Profile {
+  userId: string;
+  username: string;
+  role: "artist" | "collector" | "admin";
+  displayName: string;
+  bio: string;
+  createdAt: string;
+}
+
+export interface Post {
+  id: string;
+  authorId: string;
+  body: string;
+  imageUrl: string | null;
+  createdAt: string;
+}
+
+type Row = Record<string, unknown>;
+
+function toProfile(r: Row): Profile {
+  return {
+    userId: r.user_id as string,
+    username: r.username as string,
+    role: r.role as Profile["role"],
+    displayName: r.display_name as string,
+    bio: r.bio as string,
+    createdAt: new Date(r.created_at as string).toISOString(),
+  };
+}
+
+function toPost(r: Row): Post {
+  return {
+    id: r.id as string,
+    authorId: r.author_id as string,
+    body: r.body as string,
+    imageUrl: (r.image_url as string | null) ?? null,
+    createdAt: new Date(r.created_at as string).toISOString(),
+  };
+}
+
+export const getProfileByUsername = cache(async (username: string) => {
+  const rows = await db()`select * from profiles where username = ${normalizeUsername(username)}`;
+  return rows[0] ? toProfile(rows[0]) : null;
+});
+
+export const getProfileById = cache(async (userId: string) => {
+  const rows = await db()`select * from profiles where user_id = ${userId}`;
+  return rows[0] ? toProfile(rows[0]) : null;
+});
+
+export async function getPostsByAuthor(userId: string, limit = 50) {
+  const rows = await db()`
+    select * from posts where author_id = ${userId} order by created_at desc limit ${limit}`;
+  return rows.map(toPost);
+}
+
+/** A starting username from someone's name or email, made valid and short enough. */
+function baseUsername(seed: string) {
+  let base = normalizeUsername(seed)
+    .normalize("NFKD")
+    .replace(/[^a-z0-9_.]+/g, ".")
+    .replace(/\.{2,}/g, ".")
+    .replace(/^\.+|\.+$/g, "")
+    .slice(0, USERNAME_MAX - 5);
+  if (base.length < 3 || usernameProblem(base)) base = "member";
+  return base;
+}
+
+/**
+ * Returns the signed-in person's profile, creating it on first use with a
+ * generated username (name or email, plus a number if that's taken).
+ * Returns null if they're signed out or haven't picked an account type yet.
+ */
+export const ensureCurrentProfile = cache(async (): Promise<Profile | null> => {
+  const user = await currentUser();
+  if (!user) return null;
+  const existing = await getProfileById(user.id);
+  if (existing) return existing;
+
+  const role = (user.publicMetadata as PublicUserMetadata).role;
+  if (!isRole(role) || role === "admin") return null;
+
+  const displayName = (user.fullName ?? "").slice(0, 80);
+  const base = baseUsername(user.username || user.fullName || user.primaryEmailAddress?.emailAddress.split("@")[0] || "");
+
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const candidate = attempt === 0 ? base : `${base}${Math.floor(1000 + Math.random() * 9000)}`;
+    try {
+      const [rows] = await asUser(user.id, (sql) => [
+        sql`insert into profiles (user_id, username, role, display_name)
+            values (${user.id}, ${candidate}, ${role}, ${displayName})
+            on conflict (user_id) do nothing
+            returning *`,
+      ]);
+      if (rows[0]) return toProfile(rows[0]);
+      return await getProfileById(user.id); // created by a parallel request
+    } catch (err) {
+      if (!isUniqueViolation(err, "profiles_username_key")) throw err;
+    }
+  }
+  throw new Error("Couldn't pick a free username");
+});

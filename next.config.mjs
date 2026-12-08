@@ -19,7 +19,16 @@ const clerk = {
 };
 const list = (values) => values.filter(Boolean).join(" ");
 
-const imageHosts = ["https://res.cloudinary.com", "https://images.unsplash.com", "https://images.metmuseum.org"];
+// The public Blob store holding post photos. Its id is part of the token: vercel_blob_rw_<storeId>_<secret>.
+const blobStoreId = process.env.BLOB_READ_WRITE_TOKEN?.split("_")[3]?.toLowerCase();
+const blobHost = blobStoreId ? `https://${blobStoreId}.public.blob.vercel-storage.com` : null;
+
+const imageHosts = [
+  "https://res.cloudinary.com",
+  "https://images.unsplash.com",
+  "https://images.metmuseum.org",
+  blobHost,
+].filter(Boolean);
 
 // Content Security Policy: the browser only loads scripts, images and connections from the sources
 // listed here, which stops injected scripts from running or sending data elsewhere.
@@ -32,7 +41,7 @@ const csp = [
   `img-src 'self' data: blob: ${list([...imageHosts, ...clerk.img])}`,
   "media-src 'self' blob:",
   "font-src 'self'",
-  `connect-src 'self'${isDev ? " ws:" : ""} ${list(clerk.connect)}`,
+  `connect-src 'self'${isDev ? " ws:" : ""} ${list([...clerk.connect, "https://vercel.com/api/blob"])}`,
   `frame-src ${list(clerk.frame)}`,
   "worker-src 'self' blob:",
   "frame-ancestors 'none'",
