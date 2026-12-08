@@ -7,6 +7,7 @@ import { ensureCurrentProfile, getPostsByAuthor } from "@/lib/profiles";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { EditProfileDialog } from "@/components/profile/edit-profile-dialog";
 import { PostComposer } from "@/components/profile/post-composer";
+import { ProfilePhotoPicker } from "@/components/profile/profile-photo-picker";
 import { EmptyPosts, PostCard } from "@/components/profile/post-card";
 import { ShareButton } from "@/components/share-button";
 
@@ -26,6 +27,13 @@ export default async function CollectorProfilePage() {
       <ProfileHeader
         profile={profile}
         postCount={posts.length}
+        photoControl={
+          <ProfilePhotoPicker
+            userId={profile.userId}
+            name={profile.displayName || profile.username}
+            url={profile.avatarUrl}
+          />
+        }
         actions={
           <>
             <EditProfileDialog

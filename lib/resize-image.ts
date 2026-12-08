@@ -40,3 +40,27 @@ export async function resizeImageToBlob(file: File, maxSize: number, quality = 0
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn't encode image"))), "image/jpeg", quality)
   );
 }
+
+/** Crops the middle square of an image and returns it as a `size`×`size` JPEG Blob, for profile photos. */
+export function cropSquareToBlob(file: File, size = 512, quality = 0.88): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const side = Math.min(img.width, img.height);
+      const out = Math.min(size, side);
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = out;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return reject(new Error("Canvas unavailable"));
+      ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, out, out);
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn't encode image"))), "image/jpeg", quality);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Not a readable image"));
+    };
+    img.src = url;
+  });
+}

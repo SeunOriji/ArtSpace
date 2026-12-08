@@ -11,7 +11,13 @@ export const metadata: Metadata = {
 export default async function PortfolioPage() {
   const profile = await ensureCurrentProfile();
   const account = profile
-    ? { username: profile.username, displayName: profile.displayName, bio: profile.bio }
+    ? {
+        userId: profile.userId,
+        username: profile.username,
+        displayName: profile.displayName,
+        bio: profile.bio,
+        avatarUrl: profile.avatarUrl,
+      }
     : null;
 
   return (

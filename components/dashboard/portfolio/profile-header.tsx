@@ -20,7 +20,13 @@ export function ProfileHeader({ account }: { account: AccountProfile | null }) {
   const stored = useProfileStore((s) => s.profile);
   const local = hasMounted ? stored : defaultProfile;
   const profile = account
-    ? { ...local, username: account.username, displayName: account.displayName || local.displayName, bio: account.bio || local.bio }
+    ? {
+        ...local,
+        username: account.username,
+        displayName: account.displayName || local.displayName,
+        bio: account.bio || local.bio,
+        avatar: account.avatarUrl ?? undefined,
+      }
     : local;
   const availability = availabilityLabel[profile.availability];
 

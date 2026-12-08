@@ -16,14 +16,18 @@ import {
 import { cn, initialsFromName } from "@/lib/utils";
 import { resizeImage } from "@/lib/resize-image";
 import { useProfileStore, type ArtistProfile, type Availability } from "@/store/profile.store";
-import { updateProfile } from "@/app/actions/profile";
+import { setAvatar, updateProfile } from "@/app/actions/profile";
+import { cropSquareToBlob } from "@/lib/resize-image";
+import { uploadImage } from "@/lib/upload-image";
 import { normalizeUsername, usernameProblem, USERNAME_MAX } from "@/lib/username";
 
 /** The part of the profile saved on the server, where usernames are kept unique. */
 export interface AccountProfile {
+  userId: string;
   username: string;
   displayName: string;
   bio: string;
+  avatarUrl: string | null;
 }
 
 const disciplines = [
@@ -47,8 +51,16 @@ export function EditProfileModal({ account }: { account: AccountProfile | null }
   const [open, setOpen] = useState(false);
   const stored = useProfileStore((st) => st.profile);
   const saved: ArtistProfile = account
-    ? { ...stored, username: account.username, displayName: account.displayName || stored.displayName, bio: account.bio || stored.bio }
+    ? {
+        ...stored,
+        username: account.username,
+        displayName: account.displayName || stored.displayName,
+        bio: account.bio || stored.bio,
+        avatar: account.avatarUrl ?? undefined,
+      }
     : stored;
+  // A newly picked profile photo, uploaded only when the person saves.
+  const pendingAvatar = useRef<Blob | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const saveProfile = useProfileStore((st) => st.saveProfile);
@@ -67,6 +79,7 @@ export function EditProfileModal({ account }: { account: AccountProfile | null }
       setForm(saved);
       setImageError(null);
       setSaveError(null);
+      pendingAvatar.current = null;
     }
     setOpen(next);
   }
@@ -78,6 +91,13 @@ export function EditProfileModal({ account }: { account: AccountProfile | null }
     if (!file.type.startsWith("image/")) return setImageError("Choose a JPG, PNG or WebP image.");
     if (file.size > 10 * 1024 * 1024) return setImageError("Images must be under 10 MB.");
     try {
+      if (key === "avatar" && account) {
+        // Profile photos are public and saved on the server; show a local preview until then.
+        pendingAvatar.current = await cropSquareToBlob(file);
+        set("avatar", URL.createObjectURL(pendingAvatar.current));
+        setImageError(null);
+        return;
+      }
       set(key, await resizeImage(file, key === "avatar" ? 320 : 1400));
       setImageError(null);
     } catch {
@@ -102,8 +122,23 @@ export function EditProfileModal({ account }: { account: AccountProfile | null }
       data.set("displayName", next.displayName);
       data.set("bio", next.bio);
       const result = await updateProfile({ error: null }, data);
+      if (result.error) {
+        setSaving(false);
+        return setSaveError(result.error);
+      }
+      if (pendingAvatar.current) {
+        try {
+          const url = await uploadImage(pendingAvatar.current, "avatars", account.userId);
+          const photo = await setAvatar(url);
+          if (photo.error) throw new Error(photo.error);
+          next.avatar = url;
+          pendingAvatar.current = null;
+        } catch {
+          setSaving(false);
+          return setSaveError("Your details were saved, but the photo didn't upload. Try again.");
+        }
+      }
       setSaving(false);
-      if (result.error) return setSaveError(result.error);
     }
     saveProfile(next);
     setOpen(false);
