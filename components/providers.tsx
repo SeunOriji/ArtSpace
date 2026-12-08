@@ -12,6 +12,8 @@ import { useMessagesStore } from "@/store/messages.store";
 import { useCollectorMessagesStore } from "@/store/collector-messages.store";
 import { useCartStore } from "@/store/cart.store";
 import { useOrdersStore } from "@/store/orders.store";
+import { useSettingsStore } from "@/store/settings.store";
+import { useVerificationStore } from "@/store/verification.store";
 import { LightboxProvider } from "@/components/artwork-lightbox";
 
 // These stores persist to localStorage with `skipHydration: true`, so their
@@ -29,6 +31,8 @@ function useRehydratePersistedStores() {
     useCollectorMessagesStore.persist.rehydrate();
     useCartStore.persist.rehydrate();
     useOrdersStore.persist.rehydrate();
+    useSettingsStore.persist.rehydrate();
+    useVerificationStore.persist.rehydrate();
   }, []);
 }
 
