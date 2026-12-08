@@ -6,7 +6,7 @@ This repository is the **frontend**, and every part of it can be clicked through
 
 ## Running it
 
-You need Node.js 18.17 or later. Development used Node 22.
+You need Node.js 20.9 or later. Development used Node 22. The app reads its keys from `.env.local`: run `npx vercel env pull .env.local` once (the project is linked to `seunorijis-projects/art-space`).
 
 ```bash
 npm install
@@ -14,9 +14,10 @@ npm run dev        # http://localhost:3000
 npm run lint
 npx tsc --noEmit   # type check
 npm run build      # production build (stop the dev server first)
+npm run db:migrate # apply new files in db/migrations to the database
 ```
 
-To try the app, sign up or sign in with any email and password. The password isn't checked. On the sign-up page, choose **artist** or **collector** to see that side of the app.
+To try the app, sign up at `/sign-up`, then choose **artist** or **collector** on the next screen to see that side of the app.
 
 ## Tech stack
 
@@ -132,10 +133,16 @@ Every change below is its own commit on the `cleanup/review-fixes` branch.
 - The type check and lint pass.
 - Every internal link goes to a page that exists.
 
+## Backend so far
+
+- **Sign-in:** Clerk. Pages and server actions check the account type themselves (`lib/auth.ts`); `proxy.ts` only attaches the session.
+- **Database:** Neon Postgres. Tables are created by plain SQL files in `db/migrations`. Every request runs as the restricted `app_user` role with row-level security, so people can only change their own rows (`lib/db.ts`).
+- **Profiles and posts:** every account gets a profile with a username, generated from their name the first time it's needed. Usernames are unique and lowercase, enforced by the database. Collectors manage theirs at `/collector/profile`; artists in Edit profile on the portfolio page. Anyone's profile and posts are public at `/u/<username>`.
+- **Photos:** post photos upload from the browser straight to the public Blob store, with a short-lived token from `/api/uploads/post-image` that only allows images under 8 MB in the person's own folder. Photos are resized and stripped of location data first.
+
 ## Not done yet: needs a backend
 
-- **Sign-in is a mock.** The password isn't checked, and the "account" exists only in this browser.
-- **Data stays on one device.** Works, orders, messages, bookings, profiles and verification uploads are all in localStorage.
+- **Most data stays on one device.** Works, orders, messages, bookings, verification uploads, and an artist's avatar, cover, discipline and links are still in localStorage.
 - **Payments are stand-ins.** Nothing is charged:
   - checkout
   - escrow
