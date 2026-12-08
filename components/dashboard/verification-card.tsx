@@ -1,5 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { ShieldCheck, Clock } from "lucide-react";
+import { useHasMounted } from "@/hooks/use-has-mounted";
+import { useVerificationStore } from "@/store/verification.store";
 
 const benefits = [
   "Verified badge on your profile",
@@ -8,6 +12,9 @@ const benefits = [
 ];
 
 export function VerificationCard() {
+  const hasMounted = useHasMounted();
+  const inReview = useVerificationStore((s) => s.status === "in-review") && hasMounted;
+
   return (
     <div className="rounded-2xl border border-accent/30 p-5" style={{ background: "#211913" }}>
       <div className="mb-3 flex items-start gap-3">
@@ -33,7 +40,7 @@ export function VerificationCard() {
         href="/dashboard/verification"
         className="block w-full rounded-xl bg-accent px-4 py-2.5 text-center text-sm font-bold text-white transition-colors hover:bg-accent-hover"
       >
-        Begin verification
+        {inReview ? "Check review status" : "Begin verification"}
       </Link>
 
       <div className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-foreground-subtle">
