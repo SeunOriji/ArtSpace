@@ -17,7 +17,6 @@ interface AuthState {
   isAuthenticated: boolean;
   setUser: (user: User, token: string) => void;
   clearAuth: () => void;
-  updateUser: (partial: Partial<User>) => void;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -28,8 +27,6 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       setUser: (user, token) => set({ user, token, isAuthenticated: true }),
       clearAuth: () => set({ user: null, token: null, isAuthenticated: false }),
-      updateUser: (partial) =>
-        set((s) => ({ user: s.user ? { ...s.user, ...partial } : null })),
     }),
     {
       name: "artspace-auth",
