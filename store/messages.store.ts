@@ -142,43 +142,48 @@ const seedThreads: Thread[] = [
   },
 ];
 
-interface MessagesState {
+export interface MessagesState {
   threads: Thread[];
   sendMessage: (threadId: string, text: string) => void;
   markThreadRead: (threadId: string) => void;
   totalUnreadCount: () => number;
 }
 
-export const useMessagesStore = create<MessagesState>()(
-  persist(
-    (set, get) => ({
-      threads: seedThreads,
+/** One inbox per role, each persisted under its own key. */
+export function createMessagesStore(storageKey: string, seed: Thread[]) {
+  return create<MessagesState>()(
+    persist(
+      (set, get) => ({
+        threads: seed,
 
-      sendMessage: (threadId, text) =>
-        set((s) => ({
-          threads: s.threads.map((t) =>
-            t.id === threadId
-              ? {
-                  ...t,
-                  preview: text,
-                  previewIsMine: true,
-                  timeLabel: "Now",
-                  messages: [
-                    ...t.messages,
-                    { id: createId(), from: "me", text, timeLabel: "Now" },
-                  ],
-                }
-              : t
-          ),
-        })),
+        sendMessage: (threadId, text) =>
+          set((s) => ({
+            threads: s.threads.map((t) =>
+              t.id === threadId
+                ? {
+                    ...t,
+                    preview: text,
+                    previewIsMine: true,
+                    timeLabel: "Now",
+                    messages: [...t.messages, { id: createId(), from: "me", text, timeLabel: "Now" }],
+                  }
+                : t
+            ),
+          })),
 
-      markThreadRead: (threadId) =>
-        set((s) => ({
-          threads: s.threads.map((t) => (t.id === threadId ? { ...t, unreadCount: 0 } : t)),
-        })),
+        markThreadRead: (threadId) =>
+          set((s) => ({
+            threads: s.threads.map((t) => (t.id === threadId ? { ...t, unreadCount: 0 } : t)),
+          })),
 
-      totalUnreadCount: () => get().threads.reduce((sum, t) => sum + t.unreadCount, 0),
-    }),
-    { name: "artspace-messages", skipHydration: true }
-  )
-);
+        totalUnreadCount: () => get().threads.reduce((sum, t) => sum + t.unreadCount, 0),
+      }),
+      { name: storageKey, skipHydration: true }
+    )
+  );
+}
+
+export type MessagesStore = ReturnType<typeof createMessagesStore>;
+
+/** The artist's inbox. */
+export const useMessagesStore = createMessagesStore("artspace-messages", seedThreads);

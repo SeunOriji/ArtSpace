@@ -12,7 +12,7 @@ import {
   Video,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useMessagesStore, type Thread } from "@/store/messages.store";
+import { useMessagesStore, type MessagesStore, type Thread } from "@/store/messages.store";
 
 function ThreadRow({
   thread,
@@ -127,8 +127,16 @@ function ChatBubble({ message }: { message: Thread["messages"][number] }) {
   );
 }
 
-function ThreadPanel({ thread, onBack }: { thread: Thread | undefined; onBack: () => void }) {
-  const sendMessage = useMessagesStore((s) => s.sendMessage);
+function ThreadPanel({
+  thread,
+  onBack,
+  useStore,
+}: {
+  thread: Thread | undefined;
+  onBack: () => void;
+  useStore: MessagesStore;
+}) {
+  const sendMessage = useStore((s) => s.sendMessage);
   const [draft, setDraft] = useState("");
 
   function handleSubmit(e: FormEvent) {
@@ -216,9 +224,10 @@ function ThreadPanel({ thread, onBack }: { thread: Thread | undefined; onBack: (
   );
 }
 
-export function MessagesView() {
-  const threads = useMessagesStore((s) => s.threads);
-  const markThreadRead = useMessagesStore((s) => s.markThreadRead);
+/** Inbox UI shared by artists and collectors; `useStore` picks whose threads it shows. */
+export function MessagesView({ useStore = useMessagesStore }: { useStore?: MessagesStore }) {
+  const threads = useStore((s) => s.threads);
+  const markThreadRead = useStore((s) => s.markThreadRead);
 
   const [selectedId, setSelectedId] = useState<string | null>(threads[0]?.id ?? null);
   const [query, setQuery] = useState("");
@@ -287,7 +296,7 @@ export function MessagesView() {
 
       {/* Active chat */}
       <div className={cn("min-h-0 w-full flex-col lg:flex", selectedId ? "flex" : "hidden lg:flex")}>
-        <ThreadPanel thread={selectedThread} onBack={() => setSelectedId(null)} />
+        <ThreadPanel thread={selectedThread} onBack={() => setSelectedId(null)} useStore={useStore} />
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -21,6 +21,7 @@ import { artworks } from "@/lib/artworks";
 import { useInteractionsStore } from "@/store/interactions.store";
 import { useNotificationsStore } from "@/store/notifications.store";
 import { useHasMounted } from "@/hooks/use-has-mounted";
+import { useCountdown } from "@/hooks/use-countdown";
 
 type Tab = "for-you" | "following";
 
@@ -110,32 +111,6 @@ const suggestedArtists = [
 ];
 
 const styles = ["Abstract", "Portraiture", "Sculpture", "Textile", "Under ₦200k"];
-
-function pad(n: number) {
-  return n.toString().padStart(2, "0");
-}
-
-/** Counts down to a target fixed at mount; renders placeholders until then to avoid a hydration mismatch. */
-function useCountdown(offsetMs: number) {
-  const [target, setTarget] = useState<number | null>(null);
-  const [now, setNow] = useState(0);
-
-  useEffect(() => {
-    const start = Date.now();
-    setTarget(start + offsetMs);
-    setNow(start);
-    const id = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(id);
-  }, [offsetMs]);
-
-  if (target === null) return { days: "--", hours: "--", mins: "--" };
-  const remaining = Math.max(0, target - now);
-  return {
-    days: pad(Math.floor(remaining / 86_400_000)),
-    hours: pad(Math.floor((remaining % 86_400_000) / 3_600_000)),
-    mins: pad(Math.floor((remaining % 3_600_000) / 60_000)),
-  };
-}
 
 function Avatar({ initials, size = "md" }: { initials: string; size?: "sm" | "md" }) {
   return (

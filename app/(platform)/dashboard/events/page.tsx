@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 export default function EventsPage() {
   return (
     <div className="px-5 py-7 lg:px-8 lg:py-8">
-      <EventsView />
+      <EventsView submitHref="/dashboard/events/new" />
     </div>
   );
 }

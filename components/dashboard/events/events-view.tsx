@@ -83,7 +83,8 @@ function formatPrice(price: number | null): string {
   return price === null ? "Free" : `₦${price.toLocaleString("en-NG")}`;
 }
 
-export function EventsView() {
+/** Event listings shared by artists and collectors; pass `submitHref` to show the "Submit event" button. */
+export function EventsView({ submitHref }: { submitHref?: string }) {
   const [search, setSearch] = useState("");
   const [activeChip, setActiveChip] = useState<Chip>("all");
   const [activeType, setActiveType] = useState<EventType | "all">("all");
@@ -189,14 +190,16 @@ export function EventsView() {
               Fairs, workshops, talks and exhibitions from artists you follow.
             </p>
           </div>
-          <Link
-            href="/dashboard/events/new"
-            aria-label="Submit event"
-            className="flex flex-shrink-0 items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover"
-          >
-            <span className="text-base leading-none">+</span>
-            <span className="hidden sm:inline">Submit event</span>
-          </Link>
+          {submitHref && (
+            <Link
+              href={submitHref}
+              aria-label="Submit event"
+              className="flex flex-shrink-0 items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover"
+            >
+              <span className="text-base leading-none">+</span>
+              <span className="hidden sm:inline">Submit event</span>
+            </Link>
+          )}
         </div>
 
         {/* Search */}
