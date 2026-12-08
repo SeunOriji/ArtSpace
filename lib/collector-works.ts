@@ -45,18 +45,6 @@ export const collectorWorks: CollectorWork[] = [
 
 export const SHIPPING_PER_ITEM = 12_000;
 
-export function formatNaira(n: number) {
-  return `₦${n.toLocaleString("en-NG")}`;
-}
-
-export function formatNairaShort(n: number) {
-  if (n >= 1_000_000) {
-    const m = n / 1_000_000;
-    return `₦${Number.isInteger(m) ? m : m.toFixed(1)}M`;
-  }
-  return `₦${Math.round(n / 1000)}k`;
-}
-
 export function collectorWorkToCartItem(w: CollectorWork): CartItem {
   return {
     id: w.id,

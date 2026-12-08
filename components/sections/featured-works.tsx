@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { artworks } from "@/lib/artworks";
+import { formatNairaShort } from "@/lib/utils";
 import { ArtworkThumbnail } from "@/components/artwork-lightbox";
 
 const badges = ["Verified", "Featured", "New"] as const;
@@ -17,10 +18,6 @@ const works = artworks.slice(0, 3).map((a, i) => ({
   badge: badges[i],
   pricePrefix: i === 2 ? "from " : undefined,
 }));
-
-function formatNGN(n: number) {
-  return `₦${(n / 1000).toFixed(0)}k`;
-}
 
 export function FeaturedWorks() {
   return (
@@ -86,7 +83,7 @@ export function FeaturedWorks() {
                   <div className="ml-3 shrink-0 text-right">
                     <p className="font-heading text-base font-bold text-gold">
                       {work.pricePrefix ?? ""}
-                      {formatNGN(work.price)}
+                      {formatNairaShort(work.price)}
                     </p>
                   </div>
                 </div>

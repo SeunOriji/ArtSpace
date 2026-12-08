@@ -5,12 +5,10 @@ import Link from "next/link";
 import { BadgeCheck, Bookmark, Check, ChevronDown, Heart, Play, Search, ShoppingCart, SlidersHorizontal, X } from "lucide-react";
 import { ArtworkThumbnail } from "@/components/artwork-lightbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import { cn, formatNaira, formatNairaShort } from "@/lib/utils";
 import {
   collectorWorks,
   collectorWorkToCartItem,
-  formatNaira,
-  formatNairaShort,
   type CollectorMedium,
   type CollectorWork,
   type ShipFrom,

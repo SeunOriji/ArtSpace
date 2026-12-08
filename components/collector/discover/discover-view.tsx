@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { ArtworkThumbnail } from "@/components/artwork-lightbox";
 import { WorkCommentsModal } from "@/components/dashboard/portfolio/work-comments-modal";
-import { cn, formatNumber } from "@/lib/utils";
+import { cn, formatNairaShort, formatNumber } from "@/lib/utils";
 import { artworks } from "@/lib/artworks";
 import { useInteractionsStore } from "@/store/interactions.store";
 import { useNotificationsStore } from "@/store/notifications.store";
@@ -110,10 +110,6 @@ const suggestedArtists = [
 ];
 
 const styles = ["Abstract", "Portraiture", "Sculpture", "Textile", "Under ₦200k"];
-
-function formatNGN(n: number) {
-  return n >= 1_000_000 ? `₦${(n / 1_000_000).toFixed(1)}M` : `₦${Math.round(n / 1000)}k`;
-}
 
 function pad(n: number) {
   return n.toString().padStart(2, "0");
@@ -265,7 +261,7 @@ function DropPost() {
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-gold">Limited edition · 10 pieces</p>
             <p className="mt-1 font-heading text-xl font-extrabold text-foreground sm:text-2xl">Night Masquerade series</p>
-            <p className="mt-1 text-sm font-medium text-foreground-muted">Bronze &amp; raffia · from {formatNGN(work.price)}</p>
+            <p className="mt-1 text-sm font-medium text-foreground-muted">Bronze &amp; raffia · from {formatNairaShort(work.price)}</p>
           </div>
           <div className="flex flex-shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
             <div className="flex gap-1.5" aria-label={`Drops in ${days} days ${hours} hours ${mins} minutes`}>
@@ -352,7 +348,7 @@ function SalePost() {
             href="/collector/marketplace"
             className="rounded-lg bg-accent px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-accent-hover"
           >
-            Buy · {formatNGN(work.price)}
+            Buy · {formatNairaShort(work.price)}
           </Link>
         </div>
       </div>
@@ -420,7 +416,7 @@ function PickCard({ work }: { work: Work }) {
       </div>
       <div className="mt-2 flex items-start justify-between gap-2">
         <p className="truncate font-heading text-sm font-bold text-foreground">{work.title}</p>
-        <p className="flex-shrink-0 font-heading text-xs font-extrabold text-accent">{formatNGN(work.price)}</p>
+        <p className="flex-shrink-0 font-heading text-xs font-extrabold text-accent">{formatNairaShort(work.price)}</p>
       </div>
       <p className="truncate text-xs font-medium text-foreground-subtle">{work.artist}</p>
     </div>
@@ -465,7 +461,7 @@ function ReelPost() {
               href="/collector/marketplace"
               className="flex-shrink-0 rounded-lg bg-accent px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-accent-hover"
             >
-              {formatNGN(work.price)}
+              {formatNairaShort(work.price)}
             </Link>
           </div>
           <EngagementRow postId="collector-reel-1" likes={1_400} comments={96} workId={work.id} />
@@ -538,7 +534,7 @@ function Watchlist() {
                 <p className="truncate text-sm font-bold text-foreground">{w.title}</p>
                 <p className="truncate text-xs text-foreground-subtle">{w.artist}</p>
               </div>
-              <span className="flex-shrink-0 font-heading text-xs font-extrabold text-accent">{formatNGN(w.price)}</span>
+              <span className="flex-shrink-0 font-heading text-xs font-extrabold text-accent">{formatNairaShort(w.price)}</span>
             </li>
           ))}
         </ul>

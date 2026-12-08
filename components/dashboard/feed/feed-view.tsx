@@ -15,7 +15,7 @@ import {
   Plus,
   Share2,
 } from "lucide-react";
-import { cn, formatNumber } from "@/lib/utils";
+import { cn, formatNairaShort, formatNumber } from "@/lib/utils";
 import { artworks } from "@/lib/artworks";
 import { useInteractionsStore, type WorkComment } from "@/store/interactions.store";
 import { WorkCommentsModal } from "@/components/dashboard/portfolio/work-comments-modal";
@@ -135,10 +135,6 @@ const posts: FeedPost[] = [
   },
 ];
 
-function formatNGN(n: number) {
-  return n >= 1_000_000 ? `₦${(n / 1_000_000).toFixed(1)}M` : `₦${Math.round(n / 1000)}k`;
-}
-
 function kindLabel(post: FeedPost) {
   if (post.suggested) return "Suggested for you";
   if (post.kind === "process") return "Creative process";
@@ -232,7 +228,7 @@ function PostCard({ post }: { post: FeedPost }) {
               href="/dashboard/marketplace"
               className="flex-shrink-0 rounded-lg bg-accent px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-accent-hover"
             >
-              Buy · {formatNGN(post.price ?? 0)}
+              Buy · {formatNairaShort(post.price ?? 0)}
             </Link>
           </div>
         </div>

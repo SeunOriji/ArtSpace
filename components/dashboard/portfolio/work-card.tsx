@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Check, Copy, Facebook, Flag, Heart, MessageCircle, MoreVertical, Share2 } from "lucide-react";
-import { cn, formatNumber } from "@/lib/utils";
+import { cn, formatNairaShort, formatNumber } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,10 +38,6 @@ const badgeText: Record<WorkStatus, string> = {
   commission: "Commission",
 };
 
-function formatNGN(n: number) {
-  return n >= 1_000_000 ? `₦${(n / 1_000_000).toFixed(1)}M` : `₦${Math.round(n / 1000)}k`;
-}
-
 export function WorkCard({ work }: { work: Work }) {
   const isDraft = work.status === "draft";
   const isSold = work.status === "sold";
@@ -60,13 +56,13 @@ export function WorkCard({ work }: { work: Work }) {
   const likeCount = (work.likes ?? 0) + (liked ? 1 : 0);
   const commentCount = (work.comments?.length ?? 0) + storedCommentCount;
 
-  const shareUrl =
-    typeof window !== "undefined" ? `${window.location.origin}/dashboard/portfolio` : "/dashboard/portfolio";
+  // Read at click time (not during render) so server and client markup can't differ.
+  const shareUrl = () => `${window.location.origin}/dashboard/portfolio`;
   const shareText = `${work.title} on ArtSpace`;
 
   async function handleCopyLink() {
     try {
-      await navigator.clipboard.writeText(shareUrl);
+      await navigator.clipboard.writeText(shareUrl());
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -174,7 +170,7 @@ export function WorkCard({ work }: { work: Work }) {
               <DropdownMenuItem
                 onClick={() =>
                   openShareWindow(
-                    `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`
+                    `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl())}`
                   )
                 }
               >
@@ -183,7 +179,7 @@ export function WorkCard({ work }: { work: Work }) {
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() =>
-                  openShareWindow(`https://api.whatsapp.com/send?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`)
+                  openShareWindow(`https://api.whatsapp.com/send?text=${encodeURIComponent(`${shareText} ${shareUrl()}`)}`)
                 }
               >
                 <span className="flex h-3.5 w-3.5 items-center justify-center text-[11px] font-black">W</span>
@@ -191,7 +187,7 @@ export function WorkCard({ work }: { work: Work }) {
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() =>
-                  openShareWindow(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`)
+                  openShareWindow(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl())}`)
                 }
               >
                 <Facebook size={14} />
@@ -202,7 +198,7 @@ export function WorkCard({ work }: { work: Work }) {
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => {
-                      navigator.share?.({ title: shareText, url: shareUrl }).catch(() => {});
+                      navigator.share?.({ title: shareText, url: shareUrl() }).catch(() => {});
                       setShareOpen(false);
                     }}
                   >
@@ -237,7 +233,7 @@ export function WorkCard({ work }: { work: Work }) {
               }`}
             >
               {work.priceLabel ? `${work.priceLabel} ` : ""}
-              {formatNGN(work.price)}
+              {formatNairaShort(work.price)}
             </p>
           )
         )}

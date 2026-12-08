@@ -3,8 +3,8 @@
 import { useState, type FormEvent } from "react";
 import Image from "next/image";
 import { CheckCircle2, ShieldCheck, ShoppingCart, Tag, Trash2, X } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { formatNaira, SHIPPING_PER_ITEM } from "@/lib/collector-works";
+import { cn, formatNaira } from "@/lib/utils";
+import { SHIPPING_PER_ITEM } from "@/lib/collector-works";
 import { useCartStore, type CartItem } from "@/store/cart.store";
 import { useOrdersStore, type Order } from "@/store/orders.store";
 import { useAuthStore } from "@/store/auth.store";

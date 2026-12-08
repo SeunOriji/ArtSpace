@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { BadgeCheck, Check, ChevronDown, Heart, Search, ShoppingCart } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { artworks, initialsFromName } from "@/lib/artworks";
+import { cn, formatNaira, formatNairaShort, initialsFromName } from "@/lib/utils";
+import { artworks } from "@/lib/artworks";
 import { ArtworkThumbnail } from "@/components/artwork-lightbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -14,7 +14,6 @@ import {
   useCartItems,
   useIsInCart,
 } from "@/components/collector/marketplace/cart-panel";
-import { formatNaira } from "@/lib/collector-works";
 import { useCartStore } from "@/store/cart.store";
 
 type Medium = "african-art" | "painting" | "sculpture" | "textile" | "ceramics";
@@ -111,10 +110,6 @@ const tagColor: Record<Tag, string> = {
   commission: "text-accent",
   new: "text-gold",
 };
-
-function formatNGN(n: number) {
-  return n >= 1_000_000 ? `₦${(n / 1_000_000).toFixed(1)}M` : `₦${Math.round(n / 1000)}k`;
-}
 
 function CartButton({ work }: { work: MarketplaceWork }) {
   const inCart = useIsInCart(work.id);
@@ -411,7 +406,7 @@ export function MarketplaceView() {
                   <p className="truncate font-heading text-sm font-bold text-foreground">{w.title}</p>
                   <p className="flex-shrink-0 font-heading text-sm font-extrabold text-accent">
                     {w.priceLabel ? `${w.priceLabel} ` : ""}
-                    {formatNGN(w.price)}
+                    {formatNairaShort(w.price)}
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 text-xs font-medium text-foreground-subtle">
