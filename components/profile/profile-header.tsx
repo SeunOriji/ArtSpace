@@ -59,6 +59,7 @@ export function ProfilePhoto({ name, url }: { name: string; url: string | null }
       name={name}
       url={url}
       sizes="88px"
+      eager
       className="h-[88px] w-[88px] rounded-2xl border-4 border-surface bg-gradient-to-br from-accent to-gold font-heading text-3xl font-extrabold text-background"
     />
   );

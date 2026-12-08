@@ -7,16 +7,19 @@ export function Avatar({
   url,
   sizes,
   className,
+  eager,
 }: {
   name: string;
   url: string | null | undefined;
   /** The rendered width, e.g. "36px", so the browser fetches a small file. */
   sizes: string;
   className?: string;
+  /** Load straight away, for a photo at the top of the page. */
+  eager?: boolean;
 }) {
   return (
     <span className={cn("relative flex flex-shrink-0 items-center justify-center overflow-hidden", className)}>
-      {url ? <Image src={url} alt="" fill sizes={sizes} className="object-cover" /> : initialsFromName(name || "?")}
+      {url ? <Image src={url} alt="" fill sizes={sizes} loading={eager ? "eager" : undefined} className="object-cover" /> : initialsFromName(name || "?")}
     </span>
   );
 }
