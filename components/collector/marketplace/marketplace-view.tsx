@@ -154,7 +154,8 @@ function FilterPanel({ filters, onChange }: { filters: Filters; onChange: (f: Fi
   );
 }
 
-function WorkCard({ work }: { work: CollectorWork }) {
+/** A marketplace work tile with save and add-to-cart; also used on the Saved page. */
+export function CollectorWorkCard({ work }: { work: CollectorWork }) {
   const hasMounted = useHasMounted();
   const inCart = useIsInCart(work.id);
   const toggleItem = useCartStore((s) => s.toggleItem);
@@ -427,7 +428,7 @@ export function MarketplaceView() {
             ) : (
               <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 lg:grid-cols-2 lg:gap-x-5 xl:grid-cols-3">
                 {visibleWorks.map((w) => (
-                  <WorkCard key={w.id} work={w} />
+                  <CollectorWorkCard key={w.id} work={w} />
                 ))}
               </div>
             )}
