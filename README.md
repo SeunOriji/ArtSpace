@@ -1,0 +1,163 @@
+# ArtSpace
+
+ArtSpace is a marketplace where African artists show and sell their work, take commissions and run events, and where collectors discover, buy and collect it.
+
+This repository is the **frontend**, and every part of it can be clicked through. The app has no backend yet. Accounts, orders, messages, bookings and uploads are all stored in the browser (localStorage) using demo data, so the whole app can be used end to end without a server.
+
+## Running it
+
+You need Node.js 18.17 or later. Development used Node 22.
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm run lint
+npx tsc --noEmit   # type check
+npm run build      # production build (stop the dev server first)
+```
+
+To try the app, sign up or sign in with any email and password. The password isn't checked. On the sign-up page, choose **artist** or **collector** to see that side of the app.
+
+## Tech stack
+
+- **Next.js 14** (App Router) with TypeScript in strict mode.
+- **Tailwind CSS** with the ArtSpace design tokens, set in `tailwind.config.ts`:
+  - background `#14110D`, accent `#CC6B45`, gold `#DDA94A`
+  - Archivo for headings, Manrope for body text
+- **Radix UI** for dialogs and dropdown menus, and **lucide-react** for icons.
+- **zustand** stores, saved to localStorage, one per area of the app (see `store/`).
+- **React Query** is set up but not used yet. It's ready for the backend.
+- **react-markdown** renders the terms and privacy pages from `content/*.md`.
+
+## Project layout
+
+```
+app/
+  (auth)/            sign-in, sign-up
+  (platform)/
+    dashboard/       artist area: home, portfolio, feed, marketplace, commissions,
+                     events, messages, analytics, notifications, settings, verification
+    collector/       collector area: discover, marketplace, drops, events, messages,
+                     saved, collection, commissions
+    artists, pricing, discover, marketplace, events   public pages (the last three send
+                     signed-in users to their own area)
+  about, contact, privacy, terms
+components/          UI, grouped by area (dashboard/, collector/, layout/, sections/, ui/)
+store/               zustand stores (auth, cart, orders, commissions, messages, profile, …)
+hooks/               shared hooks (sign-out, countdown, has-mounted, query params, collection)
+lib/                 demo data and helpers (artworks, events, drops, share, formatting)
+content/             terms and privacy policy (Markdown)
+data/artworks.json   artwork images used as placeholders (made by scripts/fetch-artworks.mjs)
+docs/                design reference
+```
+
+How the app works without a backend:
+- Each store calls `persist` with `skipHydration` and is reloaded from localStorage in `components/providers.tsx`.
+- Anything that reads saved data waits for `useHasMounted()`, so the server and browser render the same markup.
+- Signing out (`hooks/use-sign-out.ts`) wipes all personal data from the browser.
+
+## History
+
+### Before the review (July–November 2026)
+
+These are Seun's first nine commits, from "first commit" up to the change that added the privacy policy and terms.
+
+**Public site**
+- Landing page.
+- Pricing page.
+- Artist sign-up landing page.
+- Privacy policy and terms pages.
+
+**Sign-in**
+- Mock sign-in and sign-up with an artist or collector role.
+- A role guard for each area.
+
+**Artist dashboard**
+- Home, with stats, an activity feed and a getting-started checklist.
+- Portfolio, with work cards, likes, comments and sharing.
+- Upload-work form, with a Proof-of-Craft video check.
+- Feed.
+- Marketplace, with a cart.
+- Commissions: incoming requests, sending quotes, milestones and commission settings.
+- Events listing.
+- Messages.
+- Analytics, with report export.
+- Notifications.
+
+**Collector area**
+- Discover page.
+- Marketplace, with cart and checkout.
+
+### Review and completion (December 2026, with Claude Code)
+
+Every change below is its own commit on the `cleanup/review-fixes` branch.
+
+**Cleanup and fixes**
+- Moved naira formatting and the initials helper, which several files had their own copies of, into `lib/utils`.
+- Checked form input properly, and connected the Submit event form to a page.
+- Made sign-out clear personal data, and showed the signed-in user's name.
+- Removed unused code and dependencies.
+- Made messages, events and the drop countdown reusable, so the collector area could use them.
+- Gave works the same ids on Discover and in the Marketplace, so a save in one place shows up in the other.
+
+**New collector pages**
+- Events and Messages.
+- Saved.
+- My Collection, with certificates of authenticity.
+- Drops, with countdowns and reminders.
+- My Commissions: accept or decline quotes, and approve each stage of the work.
+
+**New artist pages**
+- Verification: upload an ID, a studio photo and a Proof-of-Craft video, then submit for review.
+- Settings: account details, payout preference, commission availability, notifications and plan.
+- About and Contact pages, which replaced the "Coming soon" pages.
+- A full "Why ArtSpace" page for artists.
+- Footer links that now go to real pages.
+
+**Buttons that did nothing before and now work**
+- Share buttons. They use the device share sheet when there is one, and otherwise copy the link.
+- Search in the top bar and on Discover.
+- Message links. They now start a conversation if there isn't one yet.
+- New message: pick an artist or ArtSpace Support.
+- "View artwork" on the landing page.
+- Changing the delivery address in the cart.
+- Quote "Save as draft" and "Preview as buyer".
+- Event tickets, RSVPs and bookings, in an event details window. The calendar view now works too.
+- The "More options" menu on feed posts: copy link, message the artist, report.
+- Edit profile: it now saves, including avatar and cover photos, and the portfolio header shows the changes.
+- Portfolio sorting: newest, oldest, price, most liked.
+- Process shots on the upload form.
+
+**Checks**
+- The type check and lint pass.
+- Every internal link goes to a page that exists.
+
+## Not done yet: needs a backend
+
+- **Sign-in is a mock.** The password isn't checked, and the "account" exists only in this browser.
+- **Data stays on one device.** Works, orders, messages, bookings, profiles and verification uploads are all in localStorage.
+- **Payments are stand-ins.** Nothing is charged:
+  - checkout
+  - escrow
+  - commission milestones
+  - ticket sales
+  - artist payouts
+- **No emails are sent.** Reminders and notifications never leave the app.
+- **Works don't have their own pages.** There is no public page for a single work, so share links point to list pages.
+- **Publishing a work doesn't save it.**
+
+## Proposed backend
+
+This plan hasn't been started yet, and it needs approval first.
+
+| Need | Proposed |
+|------|----------|
+| Hosting and API | Vercel, using Next.js route handlers and server actions in this same repository |
+| Database | Postgres from the Vercel Marketplace (for example Neon), with the Drizzle ORM |
+| Accounts and roles | Clerk from the Vercel Marketplace, with artist and collector roles |
+| Images, videos and ID documents | Vercel Blob. Artwork is public; verification documents are private. Files upload straight from the browser |
+| Payments, escrow and payouts | Paystack for naira, and Stripe Connect for USD and GBP. Both are connected-account setups that can hold funds and pay out to many sellers |
+| Email | Resend: order, quote, ticket and drop-reminder emails |
+| Scheduled and background jobs | Vercel Schedules and Queues: drop reminders, releasing escrow, payouts |
+| Live messages | Start by checking for new messages every few seconds; switch to WebSockets later |
+| Error tracking | Sentry |
