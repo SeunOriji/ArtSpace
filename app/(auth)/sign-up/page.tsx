@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { createId } from "@/lib/utils";
+import { useQueryParamOnMount } from "@/hooks/use-query-param";
 import { MIN_AGE, TERMS_VERSION, ageOn } from "@/lib/legal";
 
 /** Humans take a few seconds to fill the form; bots submit almost instantly. */
@@ -39,6 +40,10 @@ export default function SignUpPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [dob, setDob] = useState("");
   const [role, setRole] = useState<"artist" | "collector">("artist");
+  // Links like /sign-up?role=collector preselect the account type.
+  useQueryParamOnMount("role", (value) => {
+    if (value === "artist" || value === "collector") setRole(value);
+  });
   const [agreed, setAgreed] = useState(false);
   const [termsError, setTermsError] = useState(false);
   const [challenge, setChallenge] = useState<Challenge | null>(null);

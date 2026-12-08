@@ -1,26 +1,11 @@
 import type { Metadata } from "next";
-import { Navbar } from "@/components/layout/navbar";
-import { Footer } from "@/components/layout/footer";
+import { RoleRedirect } from "@/components/role-redirect";
 
 export const metadata: Metadata = {
   title: "Events",
-  description: "Discover African art fairs, workshops, and collector events near you.",
+  description: "African art fairs, exhibitions, workshops and talks near you and online.",
 };
 
 export default function EventsPage() {
-  return (
-    <>
-      <Navbar />
-      <main className="min-h-screen px-4 py-12 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-7xl">
-          <h1 className="font-heading text-display-lg font-extrabold text-foreground">Events</h1>
-          <p className="mt-3 text-foreground-muted">
-            Discover African art fairs, workshops, and collector events.
-          </p>
-          <div className="mt-12 text-center text-foreground-subtle">Coming soon</div>
-        </div>
-      </main>
-      <Footer />
-    </>
-  );
+  return <RoleRedirect artist="/dashboard/events" collector="/collector/events" label="events" />;
 }
