@@ -2,47 +2,23 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { CalendarDays, List, MapPin, Search } from "lucide-react";
+import { CalendarDays, CheckCircle2, List, MapPin, Search } from "lucide-react";
+import { EventDetailsDialog, useEventBooking } from "./event-details-dialog";
 import { cn } from "@/lib/utils";
+import {
+  badgeText,
+  badgeTone,
+  cityLabels,
+  events,
+  featuredEvent,
+  formatEventPrice,
+  typeLabels,
+  type CityKey,
+  type EventItem,
+  type EventType,
+} from "@/lib/events";
 
-type EventType = "exhibition" | "fair" | "workshop" | "talk" | "virtual";
-type EventBadge = "official" | "verified" | "virtual";
-type CityKey = "lagos" | "accra" | "nairobi" | "online";
 type Chip = "all" | "this-week" | "exhibitions" | "workshops" | "free" | "virtual";
-
-interface EventItem {
-  id: string;
-  day: string;
-  month: string;
-  title: string;
-  venue: string;
-  city: CityKey;
-  type: EventType;
-  badge: EventBadge;
-  price: number | null;
-  cta: string;
-  isThisWeek?: boolean;
-}
-
-const events: EventItem[] = [
-  { id: "1", day: "26", month: "Jun", title: "New Voices: Group Show", venue: "Rele Gallery · Lagos", city: "lagos", type: "exhibition", badge: "verified", price: 5_000, cta: "Tickets", isThisWeek: true },
-  { id: "2", day: "02", month: "Jul", title: "Clay & Fire Workshop", venue: "Nike Art Gallery · Lagos", city: "lagos", type: "workshop", badge: "official", price: 15_000, cta: "Book" },
-  { id: "3", day: "05", month: "Jul", title: "Diaspora Collectors Talk", venue: "Online · Live stream", city: "online", type: "virtual", badge: "virtual", price: null, cta: "RSVP" },
-  { id: "4", day: "11", month: "Jul", title: "Textile Traditions", venue: "Centre for Contemporary Art", city: "lagos", type: "exhibition", badge: "verified", price: null, cta: "RSVP", isThisWeek: true },
-  { id: "5", day: "18", month: "Jul", title: "Accra Art Night", venue: "Gallery 1957 · Accra", city: "accra", type: "fair", badge: "official", price: 8_000, cta: "Tickets" },
-  { id: "6", day: "24", month: "Jul", title: "Portfolio Review Clinic", venue: "Online · Zoom", city: "online", type: "virtual", badge: "virtual", price: 3_000, cta: "Book" },
-  { id: "7", day: "01", month: "Aug", title: "Nairobi Print Fair", venue: "Circle Art Gallery · Nairobi", city: "nairobi", type: "fair", badge: "verified", price: 4_000, cta: "Tickets" },
-  { id: "8", day: "06", month: "Aug", title: "Bronze & Bead: Artist Talk", venue: "Terra Kulture · Lagos", city: "lagos", type: "talk", badge: "verified", price: null, cta: "RSVP" },
-  { id: "9", day: "14", month: "Aug", title: "Watercolor Weekend", venue: "Nike Art Gallery · Lagos", city: "lagos", type: "workshop", badge: "official", price: 12_000, cta: "Book" },
-];
-
-const featured = {
-  badgeLabel: "Featured · Official",
-  dateLabel: "Jun 24 – Jul 2 · Lagos",
-  title: "Lagos Contemporary Art Fair 2026",
-  description:
-    "120 galleries, 400 artists, and the continent's biggest collectors — under one roof at the Federal Palace.",
-};
 
 const chips: { key: Chip; label: string }[] = [
   { key: "this-week", label: "This week" },
@@ -52,37 +28,6 @@ const chips: { key: Chip; label: string }[] = [
   { key: "virtual", label: "Virtual" },
 ];
 
-const typeLabels: Record<EventType, string> = {
-  exhibition: "Exhibitions",
-  fair: "Fairs & markets",
-  workshop: "Workshops",
-  talk: "Talks",
-  virtual: "Virtual",
-};
-
-const cityLabels: Record<CityKey, string> = {
-  lagos: "Lagos",
-  accra: "Accra",
-  nairobi: "Nairobi",
-  online: "Online",
-};
-
-const badgeTone: Record<EventBadge, string> = {
-  official: "border-gold/40 text-gold",
-  verified: "border-border-subtle text-foreground-muted",
-  virtual: "border-blue-400/40 text-blue-400",
-};
-
-const badgeText: Record<EventBadge, string> = {
-  official: "Official",
-  verified: "Verified",
-  virtual: "Virtual",
-};
-
-function formatPrice(price: number | null): string {
-  return price === null ? "Free" : `₦${price.toLocaleString("en-NG")}`;
-}
-
 /** Event listings shared by artists and collectors; pass `submitHref` to show the "Submit event" button. */
 export function EventsView({ submitHref }: { submitHref?: string }) {
   const [search, setSearch] = useState("");
@@ -91,6 +36,8 @@ export function EventsView({ submitHref }: { submitHref?: string }) {
   const [activeCity, setActiveCity] = useState<CityKey | "all">("all");
   const [view, setView] = useState<"list" | "calendar">("list");
   const [visibleCount, setVisibleCount] = useState(6);
+  const [openEvent, setOpenEvent] = useState<EventItem | null>(null);
+  const featuredBooking = useEventBooking(featuredEvent.id);
 
   const filtered = useMemo(() => {
     let list = events;
@@ -220,23 +167,25 @@ export function EventsView({ submitHref }: { submitHref?: string }) {
           <div className="relative max-w-lg">
             <div className="mb-3 flex flex-wrap items-center gap-2.5">
               <span className="rounded-full bg-gold px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-gold-foreground">
-                {featured.badgeLabel}
+                Featured · Official
               </span>
-              <span className="text-xs font-semibold text-foreground-muted">{featured.dateLabel}</span>
+              <span className="text-xs font-semibold text-foreground-muted">{featuredEvent.dateLabel} · Lagos</span>
             </div>
             <h2 className="font-heading text-2xl font-extrabold leading-tight text-foreground sm:text-3xl">
-              {featured.title}
+              {featuredEvent.title}
             </h2>
-            <p className="mt-2.5 text-sm leading-relaxed text-foreground-muted">{featured.description}</p>
+            <p className="mt-2.5 text-sm leading-relaxed text-foreground-muted">{featuredEvent.description}</p>
             <div className="mt-5 flex gap-2.5">
               <button
                 type="button"
+                onClick={() => setOpenEvent(featuredEvent)}
                 className="rounded-xl bg-accent px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover"
               >
-                Get tickets
+                {featuredBooking ? "You're going" : "Get tickets"}
               </button>
               <button
                 type="button"
+                onClick={() => setOpenEvent(featuredEvent)}
                 className="rounded-xl border border-border px-5 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-surface-overlay"
               >
                 More info
@@ -291,46 +240,17 @@ export function EventsView({ submitHref }: { submitHref?: string }) {
         </div>
 
         {view === "calendar" ? (
-          <p className="py-16 text-center text-sm text-foreground-subtle">Calendar view coming soon.</p>
+          filtered.length === 0 ? (
+            <p className="py-16 text-center text-sm text-foreground-subtle">No events match these filters.</p>
+          ) : (
+            <EventCalendar events={filtered} onOpen={setOpenEvent} />
+          )
         ) : visible.length === 0 ? (
           <p className="py-16 text-center text-sm text-foreground-subtle">No events match these filters.</p>
         ) : (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {visible.map((e) => (
-              <div key={e.id} className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">
-                <div className="relative aspect-[16/10] bg-gradient-to-br from-surface-overlay to-surface-raised">
-                  <span className="absolute left-3 top-3 flex flex-col items-center rounded-xl border border-border-subtle bg-background px-3 py-1.5">
-                    <span className="font-heading text-lg font-extrabold leading-none text-foreground">{e.day}</span>
-                    <span className="text-[10px] font-semibold uppercase text-foreground-subtle">{e.month}</span>
-                  </span>
-                  <span
-                    className={cn(
-                      "absolute right-3 top-3 rounded-full border bg-background/85 px-2.5 py-1 text-[10px] font-bold",
-                      badgeTone[e.badge]
-                    )}
-                  >
-                    {badgeText[e.badge]}
-                  </span>
-                </div>
-                <div className="p-4">
-                  <p className="truncate font-heading text-base font-bold text-foreground">{e.title}</p>
-                  <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-foreground-subtle">
-                    <MapPin size={12} />
-                    {e.venue}
-                  </p>
-                  <div className="mt-3.5 flex items-center justify-between gap-2">
-                    <span className={cn("text-sm font-bold", e.price === null ? "text-emerald-400" : "text-foreground")}>
-                      {formatPrice(e.price)}
-                    </span>
-                    <button
-                      type="button"
-                      className="rounded-lg border border-border-subtle px-3.5 py-2 text-xs font-bold text-foreground transition-colors hover:bg-surface-overlay"
-                    >
-                      {e.cta}
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <EventCard key={e.id} event={e} onOpen={() => setOpenEvent(e)} />
             ))}
           </div>
         )}
@@ -347,6 +267,123 @@ export function EventsView({ submitHref }: { submitHref?: string }) {
           </div>
         )}
       </div>
+
+      <EventDetailsDialog event={openEvent} onClose={() => setOpenEvent(null)} />
     </div>
   );
 }
+
+function EventCard({ event: e, onOpen }: { event: EventItem; onOpen: () => void }) {
+  const booking = useEventBooking(e.id);
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">
+      <div className="relative aspect-[16/10] bg-gradient-to-br from-surface-overlay to-surface-raised">
+        <span className="absolute left-3 top-3 flex flex-col items-center rounded-xl border border-border-subtle bg-background px-3 py-1.5">
+          <span className="font-heading text-lg font-extrabold leading-none text-foreground">{e.day}</span>
+          <span className="text-[10px] font-semibold uppercase text-foreground-subtle">{e.month}</span>
+        </span>
+        <span
+          className={cn(
+            "absolute right-3 top-3 rounded-full border bg-background/85 px-2.5 py-1 text-[10px] font-bold",
+            badgeTone[e.badge]
+          )}
+        >
+          {badgeText[e.badge]}
+        </span>
+      </div>
+      <div className="p-4">
+        <button type="button" onClick={onOpen} className="block max-w-full text-left">
+          <p className="truncate font-heading text-base font-bold text-foreground hover:text-accent">{e.title}</p>
+        </button>
+        <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-foreground-subtle">
+          <MapPin size={12} />
+          {e.venue}
+        </p>
+        <div className="mt-3.5 flex items-center justify-between gap-2">
+          <span className={cn("text-sm font-bold", e.price === null ? "text-emerald-400" : "text-foreground")}>
+            {formatEventPrice(e.price)}
+          </span>
+          <EventCta event={e} booked={Boolean(booking)} onOpen={onOpen} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EventCta({ event, booked, onOpen }: { event: EventItem; booked: boolean; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cn(
+        "flex flex-shrink-0 items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-bold transition-colors",
+        booked
+          ? "border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10"
+          : "border-border-subtle text-foreground hover:bg-surface-overlay"
+      )}
+    >
+      {booked && <CheckCircle2 size={13} />}
+      {booked ? "Going" : event.cta}
+    </button>
+  );
+}
+
+/** Events grouped by month, in date order. */
+function EventCalendar({ events: list, onOpen }: { events: EventItem[]; onOpen: (e: EventItem) => void }) {
+  const months: { month: string; items: EventItem[] }[] = [];
+  for (const e of list) {
+    const group = months.find((m) => m.month === e.month);
+    if (group) group.items.push(e);
+    else months.push({ month: e.month, items: [e] });
+  }
+
+  return (
+    <div className="flex flex-col gap-7">
+      {months.map(({ month, items }) => (
+        <section key={month}>
+          <h2 className="mb-3 font-heading text-lg font-extrabold text-foreground">{monthNames[month] ?? month}</h2>
+          <ul className="divide-y divide-border-subtle overflow-hidden rounded-2xl border border-border-subtle bg-surface">
+            {items.map((e) => (
+              <CalendarRow key={e.id} event={e} onOpen={() => onOpen(e)} />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function CalendarRow({ event: e, onOpen }: { event: EventItem; onOpen: () => void }) {
+  const booking = useEventBooking(e.id);
+  return (
+    <li className="flex items-center gap-4 px-4 py-3.5">
+      <span className="flex w-10 flex-shrink-0 flex-col items-center">
+        <span className="font-heading text-lg font-extrabold leading-none text-foreground">{e.day}</span>
+        <span className="text-[10px] font-semibold uppercase text-foreground-subtle">{e.month}</span>
+      </span>
+      <div className="min-w-0 flex-1">
+        <button type="button" onClick={onOpen} className="block max-w-full text-left">
+          <p className="truncate text-sm font-bold text-foreground hover:text-accent">{e.title}</p>
+        </button>
+        <p className="truncate text-xs text-foreground-subtle">
+          {e.time} · {e.venue}
+        </p>
+      </div>
+      <span
+        className={cn(
+          "hidden flex-shrink-0 text-sm font-bold sm:inline",
+          e.price === null ? "text-emerald-400" : "text-foreground"
+        )}
+      >
+        {formatEventPrice(e.price)}
+      </span>
+      <EventCta event={e} booked={Boolean(booking)} onOpen={onOpen} />
+    </li>
+  );
+}
+
+const monthNames: Record<string, string> = {
+  Jun: "June",
+  Jul: "July",
+  Aug: "August",
+};

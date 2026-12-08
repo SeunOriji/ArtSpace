@@ -13,6 +13,7 @@ import { useCollectorMessagesStore } from "@/store/collector-messages.store";
 import { useCartStore } from "@/store/cart.store";
 import { useOrdersStore } from "@/store/orders.store";
 import { useSettingsStore } from "@/store/settings.store";
+import { useEventBookingsStore } from "@/store/event-bookings.store";
 import { useVerificationStore } from "@/store/verification.store";
 import { LightboxProvider } from "@/components/artwork-lightbox";
 
@@ -33,6 +34,7 @@ function useRehydratePersistedStores() {
     useOrdersStore.persist.rehydrate();
     useSettingsStore.persist.rehydrate();
     useVerificationStore.persist.rehydrate();
+    useEventBookingsStore.persist.rehydrate();
   }, []);
 }
 
