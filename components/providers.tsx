@@ -14,6 +14,7 @@ import { useCartStore } from "@/store/cart.store";
 import { useOrdersStore } from "@/store/orders.store";
 import { useSettingsStore } from "@/store/settings.store";
 import { useEventBookingsStore } from "@/store/event-bookings.store";
+import { useProfileStore } from "@/store/profile.store";
 import { useVerificationStore } from "@/store/verification.store";
 import { LightboxProvider } from "@/components/artwork-lightbox";
 
@@ -35,6 +36,7 @@ function useRehydratePersistedStores() {
     useSettingsStore.persist.rehydrate();
     useVerificationStore.persist.rehydrate();
     useEventBookingsStore.persist.rehydrate();
+    useProfileStore.persist.rehydrate();
   }, []);
 }
 

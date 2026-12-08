@@ -1,29 +1,54 @@
+"use client";
+
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
+import Image from "next/image";
+import { cn, initialsFromName } from "@/lib/utils";
+import { useHasMounted } from "@/hooks/use-has-mounted";
+import { defaultProfile, useProfileStore } from "@/store/profile.store";
 import { EditProfileModal } from "./edit-profile-modal";
 
+const availabilityLabel = {
+  open: { label: "Open to commissions", dot: "bg-emerald-400" },
+  enquiries: { label: "Enquiries only", dot: "bg-gold" },
+  closed: { label: "Closed to commissions", dot: "bg-foreground-subtle" },
+} as const;
+
 export function ProfileHeader() {
+  const hasMounted = useHasMounted();
+  const stored = useProfileStore((s) => s.profile);
+  const profile = hasMounted ? stored : defaultProfile;
+  const availability = availabilityLabel[profile.availability];
+
   return (
     <div className="overflow-hidden rounded-2xl border border-border">
-      <div className="h-28 bg-gradient-to-br from-surface-overlay to-surface-raised sm:h-36" />
+      <div className="relative h-28 bg-gradient-to-br from-surface-overlay to-surface-raised sm:h-36">
+        {profile.cover && <Image src={profile.cover} alt="" fill unoptimized className="object-cover" />}
+      </div>
 
       <div className="bg-surface px-5 pb-6 sm:px-7">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="-mt-10 flex items-end gap-4 sm:-mt-11">
-            <div className="flex h-20 w-20 flex-none items-center justify-center rounded-2xl border-4 border-surface bg-gradient-to-br from-accent to-gold font-heading text-2xl font-extrabold text-background sm:h-24 sm:w-24 sm:text-3xl">
-              AO
+            <div className="relative flex h-20 w-20 flex-none items-center justify-center overflow-hidden rounded-2xl border-4 border-surface bg-gradient-to-br from-accent to-gold font-heading text-2xl font-extrabold text-background sm:h-24 sm:w-24 sm:text-3xl">
+              {profile.avatar ? (
+                <Image src={profile.avatar} alt={profile.displayName} fill unoptimized className="object-cover" />
+              ) : (
+                initialsFromName(profile.displayName)
+              )}
             </div>
             <div className="pb-1">
               <div className="flex items-center gap-2">
                 <h1 className="font-heading text-xl font-extrabold text-foreground sm:text-2xl">
-                  Amara Okonkwo
+                  {profile.displayName}
                 </h1>
                 <span className="inline-flex items-center gap-1 rounded-full border border-gold bg-surface-raised px-2.5 py-1 text-[11px] font-bold text-gold">
                   <CheckCircle2 size={12} />
                   Verified
                 </span>
               </div>
-              <p className="mt-0.5 text-sm text-foreground-muted">Oil &amp; mixed media · Lagos, Nigeria</p>
+              <p className="mt-0.5 text-sm text-foreground-muted">
+                {[profile.discipline, profile.location].filter(Boolean).join(" · ")}
+              </p>
             </div>
           </div>
 
@@ -49,8 +74,8 @@ export function ProfileHeader() {
             <strong className="font-heading font-extrabold text-foreground">86</strong> Following
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            Open to commissions
+            <span className={cn("h-2 w-2 rounded-full", availability.dot)} />
+            {availability.label}
           </span>
         </div>
       </div>
