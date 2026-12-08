@@ -42,6 +42,8 @@ const mediums: { key: CollectorMedium | "all"; label: string }[] = [
   { key: "textile", label: "Textile & craft" },
   { key: "ceramic", label: "Ceramic" },
   { key: "print", label: "Print" },
+  { key: "digital", label: "Digital" },
+  { key: "mixed", label: "Mixed media" },
 ];
 
 const countries: ShipFrom[] = ["Nigeria", "Ghana", "Kenya"];
@@ -66,7 +68,15 @@ interface Filters {
   shipFrom: ShipFrom[];
 }
 
-function FilterPanel({ filters, onChange }: { filters: Filters; onChange: (f: Filters) => void }) {
+function FilterPanel({
+  filters,
+  onChange,
+  works,
+}: {
+  filters: Filters;
+  onChange: (f: Filters) => void;
+  works: CollectorWork[];
+}) {
   function toggleCountry(c: ShipFrom) {
     const shipFrom = filters.shipFrom.includes(c)
       ? filters.shipFrom.filter((x) => x !== c)
@@ -81,7 +91,7 @@ function FilterPanel({ filters, onChange }: { filters: Filters; onChange: (f: Fi
         <div className="flex flex-col gap-0.5">
           {mediums.map((m) => {
             const count =
-              m.key === "all" ? collectorWorks.length : collectorWorks.filter((w) => w.medium === m.key).length;
+              m.key === "all" ? works.length : works.filter((w) => w.medium === m.key).length;
             const active = filters.medium === m.key;
             return (
               <button
@@ -211,7 +221,13 @@ export function CollectorWorkCard({ work }: { work: CollectorWork }) {
 
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-2">
-          <p className="truncate font-heading text-sm font-bold text-foreground sm:text-[15px]">{work.title}</p>
+          {work.href ? (
+            <Link href={work.href} className="truncate font-heading text-sm font-bold text-foreground hover:text-accent sm:text-[15px]">
+              {work.title}
+            </Link>
+          ) : (
+            <p className="truncate font-heading text-sm font-bold text-foreground sm:text-[15px]">{work.title}</p>
+          )}
           <p className="flex-shrink-0 font-heading text-xs font-extrabold text-accent sm:text-sm">
             {formatNairaShort(work.price)}
           </p>
@@ -247,7 +263,9 @@ export function CollectorWorkCard({ work }: { work: CollectorWork }) {
   );
 }
 
-export function MarketplaceView() {
+/** `listings` are real works for sale; the sample works follow them until there are enough real ones. */
+export function MarketplaceView({ listings = [] }: { listings?: CollectorWork[] }) {
+  const allWorks = useMemo(() => [...listings, ...collectorWorks], [listings]);
   const [chip, setChip] = useState<Chip>("all");
   const [sortBy, setSortBy] = useState<SortBy>("trending");
   const [query, setQuery] = useState("");
@@ -261,14 +279,14 @@ export function MarketplaceView() {
 
   const visibleWorks = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = collectorWorks.filter((w) => {
+    const list = allWorks.filter((w) => {
       if (chip === "new" && !w.isNew) return false;
       if (chip === "limited" && !w.isLimited) return false;
       if (chip === "under200k" && w.price >= 200_000) return false;
       if (chip === "following" && !w.followed) return false;
       if (filters.medium !== "all" && w.medium !== filters.medium) return false;
       if (filters.maxPrice < PRICE_MAX && w.price > filters.maxPrice) return false;
-      if (filters.shipFrom.length > 0 && !filters.shipFrom.includes(w.country)) return false;
+      if (filters.shipFrom.length > 0 && !(w.country && filters.shipFrom.includes(w.country))) return false;
       if (q && ![w.title, w.artist, w.mediumLabel, w.city].some((s) => s.toLowerCase().includes(q))) return false;
       return true;
     });
@@ -278,7 +296,7 @@ export function MarketplaceView() {
       if (sortBy === "newest") return Number(Boolean(b.isNew)) - Number(Boolean(a.isNew));
       return b.trending - a.trending;
     });
-  }, [chip, sortBy, query, filters]);
+  }, [allWorks, chip, sortBy, query, filters]);
 
   const activeFilterCount =
     (filters.medium !== "all" ? 1 : 0) + (filters.maxPrice < PRICE_MAX ? 1 : 0) + filters.shipFrom.length;
@@ -367,7 +385,7 @@ export function MarketplaceView() {
           {/* Desktop filters */}
           <aside className="hidden w-56 flex-shrink-0 border-r border-border px-4 py-6 lg:block">
             <div className="sticky top-24">
-              <FilterPanel filters={filters} onChange={setFilters} />
+              <FilterPanel filters={filters} onChange={setFilters} works={allWorks} />
             </div>
           </aside>
 
@@ -487,7 +505,7 @@ export function MarketplaceView() {
             </button>
           </div>
           <div className="flex-1 overflow-y-auto px-5 py-5">
-            <FilterPanel filters={filters} onChange={setFilters} />
+            <FilterPanel filters={filters} onChange={setFilters} works={allWorks} />
             <div className="mt-6">
               <label htmlFor="market-sort-mobile" className="mb-2.5 block px-1 text-[11px] font-bold uppercase tracking-wider text-foreground-subtle">
                 Sort by

@@ -1,7 +1,7 @@
 import { artworks } from "@/lib/artworks";
 import type { CartItem } from "@/store/cart.store";
 
-export type CollectorMedium = "painting" | "sculpture" | "photography" | "textile" | "ceramic" | "print";
+export type CollectorMedium = "painting" | "sculpture" | "photography" | "textile" | "ceramic" | "print" | "digital" | "mixed";
 export type ShipFrom = "Nigeria" | "Ghana" | "Kenya";
 
 export interface CollectorWork {
@@ -14,7 +14,8 @@ export interface CollectorWork {
   tag: string;
   tagTone: "gold" | "accent" | "green" | "muted";
   city: string;
-  country: ShipFrom;
+  /** Null when the artist's location isn't one of the countries collectors can filter by. */
+  country: ShipFrom | null;
   edition: string;
   isNew?: boolean;
   isLimited?: boolean;
@@ -22,6 +23,8 @@ export interface CollectorWork {
   trending: number;
   image?: string;
   imageLarge?: string;
+  /** A real listing from an artist on ArtSpace, with its own page. */
+  href?: string;
 }
 
 function img(i: number) {
