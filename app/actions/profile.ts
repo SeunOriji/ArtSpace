@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@clerk/nextjs/server";
 import { asUser, isUniqueViolation } from "@/lib/db";
 import { ensureCurrentProfile } from "@/lib/profiles";
-import { isAllowedPostImage } from "@/lib/post-images";
+import { del } from "@vercel/blob";
+import { isOwnUpload } from "@/lib/uploads";
 import { normalizeUsername, usernameProblem } from "@/lib/username";
 
 export type FormState = { error: string | null; ok?: boolean };
@@ -67,7 +68,7 @@ export async function createPost(_prev: FormState, form: FormData): Promise<Form
 
   if (body.length > 1000) return { error: "Keep posts to 1,000 characters or fewer." };
   if (!body && !imageUrl) return { error: "Write something or add a photo." };
-  if (imageUrl && !isAllowedPostImage(imageUrl, profile.userId)) return { error: "That photo couldn't be used. Upload it again." };
+  if (imageUrl && !isOwnUpload(imageUrl, "posts", profile.userId)) return { error: "That photo couldn't be used. Upload it again." };
 
   await asUser(profile.userId, (sql) => [
     sql`insert into posts (author_id, body, image_url) values (${profile.userId}, ${body}, ${imageUrl})`,
@@ -87,5 +88,28 @@ export async function deletePost(postId: string): Promise<FormState> {
   await asUser(userId, (sql) => [sql`delete from posts where id = ${postId} and author_id = ${userId}`]);
   if (profile) revalidatePath(`/u/${profile.username}`);
   revalidatePath("/collector/profile");
+  return { error: null, ok: true };
+}
+
+/** Sets or removes (null) the profile photo, and deletes the old file. */
+export async function setAvatar(url: string | null): Promise<FormState> {
+  const profile = await ensureCurrentProfile();
+  if (!profile) return SIGNED_OUT;
+  if (url !== null && !isOwnUpload(url, "avatars", profile.userId)) {
+    return { error: "That photo couldn't be used. Upload it again." };
+  }
+
+  await asUser(profile.userId, (sql) => [
+    sql`update profiles set avatar_url = ${url}, updated_at = now() where user_id = ${profile.userId}`,
+  ]);
+
+  const old = profile.avatarUrl;
+  if (old && old !== url && isOwnUpload(old, "avatars", profile.userId)) {
+    await del(old).catch(() => {}); // a leftover file is harmless
+  }
+
+  revalidatePath(`/u/${profile.username}`);
+  revalidatePath("/collector", "layout");
+  revalidatePath("/dashboard", "layout");
   return { error: null, ok: true };
 }

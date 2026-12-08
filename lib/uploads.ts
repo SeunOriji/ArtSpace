@@ -1,10 +1,13 @@
-/** Post photos live in the public Blob store under posts/<userId>/. */
+/** Photos people upload live in the public Blob store, in a folder of their own per kind. */
 
-export const POST_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
-export const POST_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+export type UploadFolder = "posts" | "avatars";
 
-export function postImagePrefix(userId: string) {
-  return `posts/${userId}/`;
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+export const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+export const UPLOAD_URL = "/api/uploads/image";
+
+export function uploadPrefix(folder: UploadFolder, userId: string) {
+  return `${folder}/${userId}/`;
 }
 
 /** Host of ArtSpace's public store, read from its token (vercel_blob_rw_<storeId>_<secret>). Server only. */
@@ -14,7 +17,7 @@ function publicStoreHost() {
 }
 
 /** True only for an image in ArtSpace's public store, in this person's own folder. Server only. */
-export function isAllowedPostImage(url: string, userId: string) {
+export function isOwnUpload(url: string, folder: UploadFolder, userId: string) {
   try {
     const u = new URL(url);
     const host = publicStoreHost();
@@ -22,7 +25,7 @@ export function isAllowedPostImage(url: string, userId: string) {
       u.protocol === "https:" &&
       host !== null &&
       u.hostname === host &&
-      u.pathname.startsWith(`/${postImagePrefix(userId)}`) &&
+      u.pathname.startsWith(`/${uploadPrefix(folder, userId)}`) &&
       !u.search
     );
   } catch {

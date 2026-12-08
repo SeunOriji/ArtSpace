@@ -2,10 +2,10 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
-import { upload } from "@vercel/blob/client";
 import { createPost, type FormState } from "@/app/actions/profile";
 import { resizeImageToBlob } from "@/lib/resize-image";
-import { POST_IMAGE_TYPES } from "@/lib/post-images";
+import { IMAGE_TYPES } from "@/lib/uploads";
+import { uploadImage } from "@/lib/upload-image";
 
 const MAX_BODY = 1000;
 
@@ -35,19 +35,15 @@ export function PostComposer({ userId }: { userId: string }) {
 
   async function handlePhoto(file: File | undefined) {
     if (!file) return;
-    if (!POST_IMAGE_TYPES.includes(file.type)) return setPhotoError("Choose a JPG, PNG or WebP image.");
+    if (!IMAGE_TYPES.includes(file.type)) return setPhotoError("Choose a JPG, PNG or WebP image.");
     if (file.size > 20 * 1024 * 1024) return setPhotoError("Choose an image under 20 MB.");
     setPhotoError(null);
     const preview = URL.createObjectURL(file);
     setPhoto({ preview, url: null });
     try {
       const blob = await resizeImageToBlob(file, 1600);
-      const result = await upload(`posts/${userId}/photo.jpg`, blob, {
-        access: "public",
-        handleUploadUrl: "/api/uploads/post-image",
-        contentType: "image/jpeg",
-      });
-      setPhoto((p) => (p?.preview === preview ? { preview, url: result.url } : p));
+      const url = await uploadImage(blob, "posts", userId);
+      setPhoto((p) => (p?.preview === preview ? { preview, url } : p));
     } catch {
       setPhoto(null);
       setPhotoError("That photo didn't upload. Try again.");
@@ -108,7 +104,7 @@ export function PostComposer({ userId }: { userId: string }) {
         <input
           ref={fileInput}
           type="file"
-          accept={POST_IMAGE_TYPES.join(",")}
+          accept={IMAGE_TYPES.join(",")}
           className="hidden"
           onChange={(e) => {
             void handlePhoto(e.target.files?.[0]);

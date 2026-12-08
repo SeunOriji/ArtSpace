@@ -11,6 +11,7 @@ export interface Profile {
   role: "artist" | "collector" | "admin";
   displayName: string;
   bio: string;
+  avatarUrl: string | null;
   createdAt: string;
 }
 
@@ -31,6 +32,7 @@ function toProfile(r: Row): Profile {
     role: r.role as Profile["role"],
     displayName: r.display_name as string,
     bio: r.bio as string,
+    avatarUrl: (r.avatar_url as string | null) ?? null,
     createdAt: new Date(r.created_at as string).toISOString(),
   };
 }
