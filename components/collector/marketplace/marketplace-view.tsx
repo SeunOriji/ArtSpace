@@ -263,7 +263,14 @@ export function CollectorWorkCard({ work }: { work: CollectorWork }) {
 }
 
 /** Every work for sale right now, from the database. */
-export function MarketplaceView({ listings = [] }: { listings?: CollectorWork[] }) {
+export function MarketplaceView({
+  listings = [],
+  savedHref = "/collector/saved",
+}: {
+  listings?: CollectorWork[];
+  /** Where the bookmark button goes; artists have no Saved page. Null hides it. */
+  savedHref?: string | null;
+}) {
   const allWorks = listings;
   const [chip, setChip] = useState<Chip>("all");
   const [sortBy, setSortBy] = useState<SortBy>("trending");
@@ -328,13 +335,15 @@ export function MarketplaceView({ listings = [] }: { listings?: CollectorWork[] 
               />
             </div>
             <div className="ml-auto flex items-center gap-2.5">
+{savedHref && (
               <Link
-                href="/collector/saved"
+                href={savedHref}
                 aria-label="Saved works"
                 className="hidden h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface text-foreground-muted transition-colors hover:text-foreground sm:flex"
               >
                 <Bookmark size={16} />
               </Link>
+              )}
               <button
                 type="button"
                 onClick={() => setCartOpen(true)}
