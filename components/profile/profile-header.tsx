@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { initialsFromName } from "@/lib/utils";
 import type { Profile } from "@/lib/profiles";
 import { joinedOn } from "./format";
+import { Avatar } from "./avatar";
 
 const roleLabel = { artist: "Artist", collector: "Collector", admin: "ArtSpace team" } as const;
 
@@ -10,10 +10,13 @@ export function ProfileHeader({
   profile,
   postCount,
   actions,
+  photoControl,
 }: {
   profile: Profile;
   postCount: number;
   actions?: ReactNode;
+  /** Replaces the plain photo, on the owner's own page, with one they can change. */
+  photoControl?: ReactNode;
 }) {
   const name = profile.displayName || profile.username;
   return (
@@ -22,9 +25,7 @@ export function ProfileHeader({
       <div aria-hidden className="h-24 bg-[radial-gradient(120%_140%_at_0%_0%,rgba(204,107,69,0.35),transparent_60%),radial-gradient(90%_120%_at_100%_0%,rgba(221,169,74,0.22),transparent_55%)] sm:h-28" />
       <div className="px-5 pb-6 sm:px-8 sm:pb-8">
         <div className="-mt-11 flex flex-wrap items-end justify-between gap-4">
-          <span className="flex h-[88px] w-[88px] items-center justify-center rounded-2xl border-4 border-surface bg-gradient-to-br from-accent to-gold font-heading text-3xl font-extrabold text-background">
-            {initialsFromName(name)}
-          </span>
+          {photoControl ?? <ProfilePhoto name={name} url={profile.avatarUrl} />}
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
 
@@ -49,5 +50,16 @@ export function ProfileHeader({
         </dl>
       </div>
     </section>
+  );
+}
+
+export function ProfilePhoto({ name, url }: { name: string; url: string | null }) {
+  return (
+    <Avatar
+      name={name}
+      url={url}
+      sizes="88px"
+      className="h-[88px] w-[88px] rounded-2xl border-4 border-surface bg-gradient-to-br from-accent to-gold font-heading text-3xl font-extrabold text-background"
+    />
   );
 }

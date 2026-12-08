@@ -14,7 +14,8 @@ import {
   Sparkles,
   UserRound,
 } from "lucide-react";
-import { cn, initialsFromName } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { Avatar } from "@/components/profile/avatar";
 import { useCollectorMessagesStore } from "@/store/collector-messages.store";
 import { useHasMounted } from "@/hooks/use-has-mounted";
 import { useSignOut } from "@/hooks/use-sign-out";
@@ -33,7 +34,7 @@ export const collectorNavItems = [
   { label: "My Profile", href: "/collector/profile", icon: UserRound },
 ];
 
-export function CollectorSidebar() {
+export function CollectorSidebar({ avatarUrl }: { avatarUrl: string | null }) {
   const pathname = usePathname();
   const hasMounted = useHasMounted();
   const unreadMessagesCount = useCollectorMessagesStore((s) => s.totalUnreadCount());
@@ -90,9 +91,12 @@ export function CollectorSidebar() {
           href="/collector/profile"
           className="flex items-center gap-3 rounded-2xl bg-surface-raised p-3 transition-colors hover:bg-surface-overlay"
         >
-          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-surface-overlay font-heading text-xs font-extrabold text-gold">
-            {initialsFromName(collectorName)}
-          </span>
+          <Avatar
+            name={collectorName}
+            url={avatarUrl}
+            sizes="36px"
+            className="h-9 w-9 rounded-full bg-surface-overlay font-heading text-xs font-extrabold text-gold"
+          />
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-foreground">{collectorName}</p>
             <p className="truncate text-xs text-foreground-subtle">

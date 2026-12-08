@@ -10,6 +10,7 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { useHasMounted } from "@/hooks/use-has-mounted";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { initialsFromName } from "@/lib/utils";
+import { Avatar } from "@/components/profile/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,7 +28,7 @@ const moreLinks = [
 /** Shown until the persisted session loads, and for the signed-out demo. */
 const DEMO_ARTIST_NAME = "Amara Okonkwo";
 
-export function Topbar() {
+export function Topbar({ avatarUrl }: { avatarUrl: string | null }) {
   const hasMounted = useHasMounted();
   const userName = useCurrentUser()?.name;
   const artistName = (hasMounted && userName) || DEMO_ARTIST_NAME;
@@ -99,7 +100,11 @@ export function Topbar() {
                 className="relative flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-accent/20 text-xs font-bold text-accent transition-colors hover:bg-accent/30"
                 title={artistName}
               >
-                {artistInitials}
+                {avatarUrl ? (
+                  <Avatar name={artistName} url={avatarUrl} sizes="36px" className="h-9 w-9 rounded-xl" />
+                ) : (
+                  artistInitials
+                )}
                 {hasMounted && newCommissionsCount > 0 && (
                   <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-background bg-accent px-1 font-heading text-[10px] font-extrabold text-white">
                     {newCommissionsCount}
