@@ -48,7 +48,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${archivo.variable} ${manrope.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${archivo.variable} ${manrope.variable}`}>
       <body>
         <Providers>{children}</Providers>
       </body>

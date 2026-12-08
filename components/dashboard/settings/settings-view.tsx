@@ -167,16 +167,12 @@ function PayoutSection() {
   const storedProvider = useSettingsStore((s) => s.payoutProvider);
   const storedCurrency = useSettingsStore((s) => s.payoutCurrency);
   const setPayout = useSettingsStore((s) => s.setPayout);
-  const [provider, setProvider] = useState<PayoutProvider | null>(null);
-  const [currency, setCurrency] = useState<(typeof currencies)[number]>("NGN");
+  // Unsaved choices; until the user picks, show what's saved.
+  const [draftProvider, setProvider] = useState<PayoutProvider | null>(null);
+  const [draftCurrency, setCurrency] = useState<(typeof currencies)[number] | null>(null);
+  const provider = draftProvider ?? (hasMounted ? storedProvider : null);
+  const currency = draftCurrency ?? (hasMounted ? storedCurrency : "NGN");
   const [saved, flashSaved] = useSavedFlash();
-
-  // Load the saved choice once the persisted store is available.
-  useEffect(() => {
-    if (!hasMounted) return;
-    setProvider(storedProvider);
-    setCurrency(storedCurrency);
-  }, [hasMounted, storedProvider, storedCurrency]);
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

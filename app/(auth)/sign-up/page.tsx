@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { createId } from "@/lib/utils";
 import { useQueryParamOnMount } from "@/hooks/use-query-param";
+import { useHasMounted } from "@/hooks/use-has-mounted";
 import { MIN_AGE, TERMS_VERSION, ageOn } from "@/lib/legal";
 
 /** Humans take a few seconds to fill the form; bots submit almost instantly. */
@@ -46,18 +47,14 @@ export default function SignUpPage() {
   });
   const [agreed, setAgreed] = useState(false);
   const [termsError, setTermsError] = useState(false);
-  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  // Random values only show once mounted, so server and client markup match.
+  const hasMounted = useHasMounted();
+  const [challenge, setChallenge] = useState<Challenge>(newChallenge);
   const [answer, setAnswer] = useState("");
   const [honeypot, setHoneypot] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const startedAt = useRef(0);
-
-  // Random values are created after mount so server and client markup match.
-  useEffect(() => {
-    setChallenge(newChallenge());
-    startedAt.current = Date.now();
-  }, []);
+  const [startedAt] = useState(() => Date.now());
 
   function refreshChallenge() {
     setChallenge(newChallenge());
@@ -75,7 +72,7 @@ export default function SignUpPage() {
 
     // Bot traps: the hidden field is only ever filled by scripts.
     if (honeypot) return;
-    if (Date.now() - startedAt.current < MIN_FILL_MS) {
+    if (Date.now() - startedAt < MIN_FILL_MS) {
       setError("That was quick! Please check your details and try again.");
       return;
     }
@@ -92,7 +89,7 @@ export default function SignUpPage() {
     if (Number.isNaN(age) || age > 120) return setError("Please enter a valid date of birth.");
     if (age < MIN_AGE) return setError(`You must be at least ${MIN_AGE} years old to join ArtSpace.`);
 
-    if (!challenge || Number(answer) !== challenge.a + challenge.b) {
+    if (Number(answer) !== challenge.a + challenge.b) {
       refreshChallenge();
       return setError("The answer to the human check was incorrect. Please try the new one.");
     }
@@ -263,7 +260,7 @@ export default function SignUpPage() {
             </div>
             <div className="flex items-center gap-3">
               <span className="whitespace-nowrap font-heading text-base font-bold text-foreground">
-                {challenge ? `${challenge.a} + ${challenge.b} =` : "…"}
+                {hasMounted ? `${challenge.a} + ${challenge.b} =` : "…"}
               </span>
               <input
                 id="human-check"

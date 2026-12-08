@@ -7,7 +7,7 @@ import { shareOrCopy } from "@/lib/share";
 /** "Share" action for feed posts: share sheet on phones, copies the link elsewhere. */
 export function ShareButton({ title, path, className }: { title: string; path: string; className?: string }) {
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 

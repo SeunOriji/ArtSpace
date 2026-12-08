@@ -34,7 +34,9 @@ export function UploadWorkForm() {
 
   // Free the preview URLs when the form goes away.
   const shotsRef = useRef(shots);
-  shotsRef.current = shots;
+  useEffect(() => {
+    shotsRef.current = shots;
+  }, [shots]);
   useEffect(() => () => shotsRef.current.forEach((s) => URL.revokeObjectURL(s.url)), []);
 
   function handleShotsChange(e: ChangeEvent<HTMLInputElement>) {
