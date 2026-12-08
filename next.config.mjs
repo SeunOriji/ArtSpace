@@ -41,7 +41,7 @@ const csp = [
   `img-src 'self' data: blob: ${list([...imageHosts, ...clerk.img])}`,
   "media-src 'self' blob:",
   "font-src 'self'",
-  `connect-src 'self'${isDev ? " ws:" : ""} ${list([...clerk.connect, "https://vercel.com/api/blob"])}`,
+  `connect-src 'self'${isDev ? " ws:" : ""} ${list([...clerk.connect, "https://vercel.com/api/blob/"])}`,
   `frame-src ${list(clerk.frame)}`,
   "worker-src 'self' blob:",
   "frame-ancestors 'none'",
