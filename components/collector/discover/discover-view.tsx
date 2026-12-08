@@ -35,9 +35,10 @@ interface Work {
   detail: string;
 }
 
+/** Ids match lib/collector-works, so saves and cart items carry over to the marketplace. */
 const works: Record<string, Work> = {
   "harmattan-dusk": {
-    id: "harmattan-dusk",
+    id: "hd",
     title: "Harmattan Dusk",
     artist: "Tunde Adeyemi",
     price: 620_000,
@@ -46,7 +47,7 @@ const works: Record<string, Work> = {
     detail: "Oil on canvas · 90×120cm",
   },
   "reclaimed-throne": {
-    id: "reclaimed-throne",
+    id: "rt",
     title: "Reclaimed Throne",
     artist: "Ngozi Eze",
     price: 1_200_000,
@@ -55,7 +56,7 @@ const works: Record<string, Work> = {
     detail: "Mixed media · 100×140cm",
   },
   "night-masquerade": {
-    id: "night-masquerade",
+    id: "nm",
     title: "Night Masquerade",
     artist: "Bola Taiwo",
     price: 880_000,
@@ -64,7 +65,7 @@ const works: Record<string, Work> = {
     detail: "Bronze & raffia · edition of 10",
   },
   "clay-and-fire": {
-    id: "clay-and-fire",
+    id: "cf",
     title: "Clay & Fire",
     artist: "Adaeze N.",
     price: 210_000,
@@ -73,7 +74,7 @@ const works: Record<string, Work> = {
     detail: "Glazed stoneware",
   },
   "ancestral-gold": {
-    id: "ancestral-gold",
+    id: "ag",
     title: "Ancestral Gold",
     artist: "Amara O.",
     price: 486_000,
@@ -82,7 +83,7 @@ const works: Record<string, Work> = {
     detail: "Oil & gold leaf",
   },
   "river-memory": {
-    id: "river-memory",
+    id: "rm",
     title: "River Memory",
     artist: "Chuka I.",
     price: 175_000,
