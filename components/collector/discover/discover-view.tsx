@@ -218,7 +218,9 @@ function EngagementRow({ postId, likes, comments, workId }: { postId: string; li
 function DropPost() {
   const work = works["night-masquerade"];
   const { days, hours, mins } = useCountdown((2 * 24 + 14) * 3_600_000 + 36 * 60_000);
-  const [notify, setNotify] = useState(false);
+  const hasMounted = useHasMounted();
+  const notify = useInteractionsStore((s) => s.remindedDropIds["night-masquerade"] ?? false) && hasMounted;
+  const toggleDropReminder = useInteractionsStore((s) => s.toggleDropReminder);
 
   return (
     <article className="rounded-2xl border border-border bg-surface p-5">
@@ -254,7 +256,7 @@ function DropPost() {
             </div>
             <button
               type="button"
-              onClick={() => setNotify((n) => !n)}
+              onClick={() => toggleDropReminder("night-masquerade")}
               aria-pressed={notify}
               className={cn(
                 "flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-bold transition-colors",
