@@ -5,7 +5,7 @@ import Image from "next/image";
 import { CheckCircle2, ShieldCheck, ShoppingCart, Tag, Trash2, X } from "lucide-react";
 import { cn, formatNaira } from "@/lib/utils";
 import { SHIPPING_PER_ITEM } from "@/lib/collector-works";
-import { useCartStore, type CartItem } from "@/store/cart.store";
+import { DEFAULT_DELIVERY_ADDRESS, useCartStore, type CartItem } from "@/store/cart.store";
 import { useOrdersStore, type Order } from "@/store/orders.store";
 import { useAuthStore } from "@/store/auth.store";
 import { useHasMounted } from "@/hooks/use-has-mounted";
@@ -193,19 +193,7 @@ export function CartPanel({ onClose, className }: CartPanelProps) {
             </form>
             {promoError && <p className="-mt-1.5 text-xs text-red-400">{promoError}</p>}
 
-            <div className="rounded-xl border border-border-subtle bg-background p-3.5">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-foreground-muted">Deliver to</p>
-              <div className="flex items-start justify-between gap-3">
-                <p className="text-sm leading-relaxed text-foreground-muted">
-                  {buyerName || "Your name"}
-                  <br />
-                  14 Bourdillon Rd, Ikoyi, Lagos
-                </p>
-                <button type="button" className="flex-shrink-0 text-xs font-bold text-gold transition-colors hover:text-gold-hover">
-                  Change
-                </button>
-              </div>
-            </div>
+            <DeliveryAddress buyerName={buyerName} />
           </div>
 
           <div className="flex-none border-t border-border bg-surface-raised px-5 py-4">
@@ -247,6 +235,85 @@ export function CartPanel({ onClose, className }: CartPanelProps) {
             </p>
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+function DeliveryAddress({ buyerName }: { buyerName?: string }) {
+  const hasMounted = useHasMounted();
+  const storedAddress = useCartStore((s) => s.deliveryAddress);
+  const setDeliveryAddress = useCartStore((s) => s.setDeliveryAddress);
+  const address = hasMounted ? storedAddress : DEFAULT_DELIVERY_ADDRESS;
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+
+  function startEditing() {
+    setDraft(address);
+    setEditing(true);
+  }
+
+  function handleSave(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const next = draft.trim();
+    if (next.length < 8) return;
+    setDeliveryAddress(next);
+    setEditing(false);
+  }
+
+  return (
+    <div className="rounded-xl border border-border-subtle bg-background p-3.5">
+      <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-foreground-muted">Deliver to</p>
+      {editing ? (
+        <form onSubmit={handleSave} className="flex flex-col gap-2.5">
+          <label htmlFor="delivery-address" className="sr-only">
+            Delivery address
+          </label>
+          <textarea
+            id="delivery-address"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            rows={2}
+            autoFocus
+            autoComplete="street-address"
+            placeholder="Street, area, city"
+            className="w-full resize-none rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder-foreground-subtle outline-none focus:border-gold"
+          />
+          {draft.trim().length > 0 && draft.trim().length < 8 && (
+            <p className="text-xs text-red-400">Add the street, area and city.</p>
+          )}
+          <div className="flex gap-3">
+            <button
+              type="submit"
+              disabled={draft.trim().length < 8}
+              className="text-xs font-bold text-gold transition-colors hover:text-gold-hover disabled:opacity-50"
+            >
+              Save address
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(false)}
+              className="text-xs font-bold text-foreground-muted transition-colors hover:text-foreground"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-sm leading-relaxed text-foreground-muted">
+            {buyerName || "Your name"}
+            <br />
+            {address}
+          </p>
+          <button
+            type="button"
+            onClick={startEditing}
+            className="flex-shrink-0 text-xs font-bold text-gold transition-colors hover:text-gold-hover"
+          >
+            Change
+          </button>
+        </div>
       )}
     </div>
   );

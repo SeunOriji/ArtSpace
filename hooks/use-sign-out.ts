@@ -16,7 +16,7 @@ export function useSignOut() {
 
   return function signOut() {
     useAuthStore.getState().clearAuth();
-    useCartStore.getState().clear();
+    useCartStore.getState().reset();
     useOrdersStore.getState().clear();
     useCollectorCommissionsStore.getState().clear();
     useInteractionsStore.getState().reset();

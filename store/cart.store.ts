@@ -13,17 +13,26 @@ export interface CartItem {
   edition: string;
 }
 
+export const DEFAULT_DELIVERY_ADDRESS = "14 Bourdillon Rd, Ikoyi, Lagos";
+
 interface CartState {
   items: CartItem[];
+  /** Where orders are delivered; kept when the cart empties after an order. */
+  deliveryAddress: string;
+  setDeliveryAddress: (address: string) => void;
   toggleItem: (item: CartItem) => void;
   removeItem: (id: string) => void;
   clear: () => void;
+  /** Empties the cart and forgets the address (on sign-out). */
+  reset: () => void;
 }
 
 export const useCartStore = create<CartState>()(
   persist(
     (set) => ({
       items: [],
+      deliveryAddress: DEFAULT_DELIVERY_ADDRESS,
+      setDeliveryAddress: (address) => set({ deliveryAddress: address }),
       toggleItem: (item) =>
         set((s) => ({
           items: s.items.some((i) => i.id === item.id)
@@ -32,6 +41,7 @@ export const useCartStore = create<CartState>()(
         })),
       removeItem: (id) => set((s) => ({ items: s.items.filter((i) => i.id !== id) })),
       clear: () => set({ items: [] }),
+      reset: () => set({ items: [], deliveryAddress: DEFAULT_DELIVERY_ADDRESS }),
     }),
     { name: "artspace-cart-v2", skipHydration: true }
   )
