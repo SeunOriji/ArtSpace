@@ -13,6 +13,15 @@ export interface Profile {
   bio: string;
   avatarUrl: string | null;
   createdAt: string;
+  /** Artist details; empty for collectors. */
+  discipline: string;
+  location: string;
+  availability: "open" | "enquiries" | "closed";
+  instagram: string;
+  twitter: string;
+  linkedin: string;
+  website: string;
+  coverUrl: string | null;
 }
 
 export interface Post {
@@ -34,6 +43,14 @@ function toProfile(r: Row): Profile {
     bio: r.bio as string,
     avatarUrl: (r.avatar_url as string | null) ?? null,
     createdAt: new Date(r.created_at as string).toISOString(),
+    discipline: r.discipline as string,
+    location: r.location as string,
+    availability: r.availability as Profile["availability"],
+    instagram: r.instagram as string,
+    twitter: r.twitter as string,
+    linkedin: r.linkedin as string,
+    website: r.website as string,
+    coverUrl: (r.cover_url as string | null) ?? null,
   };
 }
 

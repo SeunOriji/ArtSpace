@@ -14,20 +14,32 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { cn, initialsFromName } from "@/lib/utils";
-import { resizeImage } from "@/lib/resize-image";
+import { cropSquareToBlob, resizeImage, resizeImageToBlob } from "@/lib/resize-image";
 import { useProfileStore, type ArtistProfile, type Availability } from "@/store/profile.store";
-import { setAvatar, updateProfile } from "@/app/actions/profile";
-import { cropSquareToBlob } from "@/lib/resize-image";
+import { setAvatar, updateArtistDetails, updateProfile } from "@/app/actions/profile";
 import { uploadImage } from "@/lib/upload-image";
 import { normalizeUsername, usernameProblem, USERNAME_MAX } from "@/lib/username";
+import type { Profile } from "@/lib/profiles";
 
-/** The part of the profile saved on the server, where usernames are kept unique. */
-export interface AccountProfile {
-  userId: string;
-  username: string;
-  displayName: string;
-  bio: string;
-  avatarUrl: string | null;
+/** The signed-in artist's profile as saved on the server. */
+export type AccountProfile = Profile;
+
+/** The saved profile in the shape this form edits. */
+export function accountToForm(account: AccountProfile): ArtistProfile {
+  return {
+    displayName: account.displayName || account.username,
+    username: account.username,
+    discipline: account.discipline,
+    location: account.location,
+    bio: account.bio,
+    availability: account.availability,
+    instagram: account.instagram,
+    linkedin: account.linkedin,
+    twitter: account.twitter,
+    website: account.website,
+    avatar: account.avatarUrl ?? undefined,
+    cover: account.coverUrl ?? undefined,
+  };
 }
 
 const disciplines = [
@@ -47,20 +59,17 @@ const availabilityOptions = [
 
 const MAX_BIO_LENGTH = 280;
 
+/**
+ * Edit an artist's public profile. Signed in, everything is saved on the server
+ * (photos upload when you save); in the signed-out demo it stays in this browser.
+ */
 export function EditProfileModal({ account }: { account: AccountProfile | null }) {
   const [open, setOpen] = useState(false);
   const stored = useProfileStore((st) => st.profile);
-  const saved: ArtistProfile = account
-    ? {
-        ...stored,
-        username: account.username,
-        displayName: account.displayName || stored.displayName,
-        bio: account.bio || stored.bio,
-        avatar: account.avatarUrl ?? undefined,
-      }
-    : stored;
-  // A newly picked profile photo, uploaded only when the person saves.
+  const saved: ArtistProfile = account ? accountToForm(account) : stored;
+  // Newly picked photos, uploaded only when the person saves.
   const pendingAvatar = useRef<Blob | null>(null);
+  const pendingCover = useRef<Blob | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const saveProfile = useProfileStore((st) => st.saveProfile);
@@ -80,6 +89,7 @@ export function EditProfileModal({ account }: { account: AccountProfile | null }
       setImageError(null);
       setSaveError(null);
       pendingAvatar.current = null;
+      pendingCover.current = null;
     }
     setOpen(next);
   }
@@ -89,16 +99,16 @@ export function EditProfileModal({ account }: { account: AccountProfile | null }
     e.target.value = "";
     if (!file) return;
     if (!file.type.startsWith("image/")) return setImageError("Choose a JPG, PNG or WebP image.");
-    if (file.size > 10 * 1024 * 1024) return setImageError("Images must be under 10 MB.");
+    if (file.size > 20 * 1024 * 1024) return setImageError("Images must be under 20 MB.");
     try {
-      if (key === "avatar" && account) {
-        // Profile photos are public and saved on the server; show a local preview until then.
-        pendingAvatar.current = await cropSquareToBlob(file);
-        set("avatar", URL.createObjectURL(pendingAvatar.current));
-        setImageError(null);
-        return;
+      if (account) {
+        // Show a local preview; the photo uploads when the person saves.
+        const blob = key === "avatar" ? await cropSquareToBlob(file) : await resizeImageToBlob(file, 1800);
+        (key === "avatar" ? pendingAvatar : pendingCover).current = blob;
+        set(key, URL.createObjectURL(blob));
+      } else {
+        set(key, await resizeImage(file, key === "avatar" ? 320 : 1400));
       }
-      set(key, await resizeImage(file, key === "avatar" ? 320 : 1400));
       setImageError(null);
     } catch {
       setImageError("That image couldn't be read. Try another file.");
@@ -108,39 +118,56 @@ export function EditProfileModal({ account }: { account: AccountProfile | null }
   const username = normalizeUsername(form.username);
   const usernameError = username === normalizeUsername(saved.username) ? null : usernameProblem(username);
 
+  async function saveToServer(next: ArtistProfile, account: AccountProfile): Promise<string | null> {
+    // Username, name and statement first: the server refuses a username someone else has.
+    const data = new FormData();
+    data.set("username", next.username);
+    data.set("displayName", next.displayName);
+    data.set("bio", next.bio);
+    const result = await updateProfile({ error: null }, data);
+    if (result.error) return result.error;
+
+    let coverUrl: string | undefined;
+    try {
+      if (pendingCover.current) coverUrl = await uploadImage(pendingCover.current, "covers", account.userId);
+      if (pendingAvatar.current) {
+        const url = await uploadImage(pendingAvatar.current, "avatars", account.userId);
+        const photo = await setAvatar(url);
+        if (photo.error) return photo.error;
+        pendingAvatar.current = null;
+      }
+    } catch {
+      return "Your details were saved, but a photo didn't upload. Try again.";
+    }
+
+    const details = await updateArtistDetails({
+      discipline: next.discipline,
+      location: next.location,
+      availability: next.availability,
+      instagram: next.instagram,
+      twitter: next.twitter,
+      linkedin: next.linkedin,
+      website: next.website,
+      coverUrl,
+    });
+    if (details.error) return details.error;
+    pendingCover.current = null;
+    return null;
+  }
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (form.displayName.trim().length < 2 || usernameError) return;
     const next = { ...form, displayName: form.displayName.trim(), username };
 
-    // Username, name and statement are public, so they're saved on the server,
-    // which refuses a username someone else already has.
     if (account) {
       setSaving(true);
-      const data = new FormData();
-      data.set("username", next.username);
-      data.set("displayName", next.displayName);
-      data.set("bio", next.bio);
-      const result = await updateProfile({ error: null }, data);
-      if (result.error) {
-        setSaving(false);
-        return setSaveError(result.error);
-      }
-      if (pendingAvatar.current) {
-        try {
-          const url = await uploadImage(pendingAvatar.current, "avatars", account.userId);
-          const photo = await setAvatar(url);
-          if (photo.error) throw new Error(photo.error);
-          next.avatar = url;
-          pendingAvatar.current = null;
-        } catch {
-          setSaving(false);
-          return setSaveError("Your details were saved, but the photo didn't upload. Try again.");
-        }
-      }
+      const error = await saveToServer(next, account);
       setSaving(false);
+      if (error) return setSaveError(error);
+    } else {
+      saveProfile(next);
     }
-    saveProfile(next);
     setOpen(false);
   }
 
@@ -254,6 +281,7 @@ export function EditProfileModal({ account }: { account: AccountProfile | null }
                     onChange={(e) => set("discipline", e.target.value)}
                     className="w-full appearance-none rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground outline-none transition focus:border-accent"
                   >
+                    {!form.discipline && <option value="">Choose a discipline</option>}
                     {disciplines.map((d) => (
                       <option key={d} value={d}>
                         {d}

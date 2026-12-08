@@ -6,7 +6,7 @@ import Image from "next/image";
 import { cn, initialsFromName } from "@/lib/utils";
 import { useHasMounted } from "@/hooks/use-has-mounted";
 import { defaultProfile, useProfileStore } from "@/store/profile.store";
-import { EditProfileModal, type AccountProfile } from "./edit-profile-modal";
+import { EditProfileModal, accountToForm, type AccountProfile } from "./edit-profile-modal";
 
 const availabilityLabel = {
   open: { label: "Open to commissions", dot: "bg-emerald-400" },
@@ -14,20 +14,12 @@ const availabilityLabel = {
   closed: { label: "Closed to commissions", dot: "bg-foreground-subtle" },
 } as const;
 
-/** `account` is the saved public profile (username, name, bio); the rest is still kept in this browser. */
+/** `account` is the saved profile; signed out (the demo), the profile kept in this browser is shown. */
 export function ProfileHeader({ account }: { account: AccountProfile | null }) {
   const hasMounted = useHasMounted();
   const stored = useProfileStore((s) => s.profile);
   const local = hasMounted ? stored : defaultProfile;
-  const profile = account
-    ? {
-        ...local,
-        username: account.username,
-        displayName: account.displayName || local.displayName,
-        bio: account.bio || local.bio,
-        avatar: account.avatarUrl ?? undefined,
-      }
-    : local;
+  const profile = account ? accountToForm(account) : local;
   const availability = availabilityLabel[profile.availability];
 
   return (

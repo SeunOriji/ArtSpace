@@ -113,3 +113,80 @@ export async function setAvatar(url: string | null): Promise<FormState> {
   revalidatePath("/dashboard", "layout");
   return { error: null, ok: true };
 }
+
+export interface ArtistDetails {
+  discipline: string;
+  location: string;
+  availability: "open" | "enquiries" | "closed";
+  instagram: string;
+  twitter: string;
+  linkedin: string;
+  website: string;
+  /** Unchanged when undefined; removed when null. */
+  coverUrl?: string | null;
+}
+
+/** Turns "@name", "instagram.com/name" or a full link into just the handle. */
+function handle(input: string, site: RegExp) {
+  return input.trim().replace(site, "").replace(/^@/, "").replace(/[/?#].*$/, "");
+}
+
+/** A link people typed, as https://… or empty. Returns null for anything that isn't a plain web address. */
+function webLink(input: string): string | null {
+  const value = input.trim();
+  if (!value) return "";
+  try {
+    const url = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (!url.hostname.includes(".") || url.username || url.password) return null;
+    url.protocol = "https:";
+    return url.toString().replace(/\/$/, "");
+  } catch {
+    return null;
+  }
+}
+
+/** Saves an artist's discipline, location, availability, links and cover photo. */
+export async function updateArtistDetails(details: ArtistDetails): Promise<FormState> {
+  const profile = await ensureCurrentProfile();
+  if (!profile) return SIGNED_OUT;
+  if (profile.role !== "artist") return { error: "Only artists have these details." };
+
+  const discipline = String(details.discipline ?? "").trim().slice(0, 60);
+  const location = String(details.location ?? "").trim().slice(0, 80);
+  const availability = details.availability;
+  if (!["open", "enquiries", "closed"].includes(availability)) return { error: "Choose your availability." };
+
+  const instagram = handle(String(details.instagram ?? ""), /^(https?:\/\/)?(www\.)?instagram\.com\//i);
+  const twitter = handle(String(details.twitter ?? ""), /^(https?:\/\/)?(www\.)?(twitter|x)\.com\//i);
+  if (!/^[A-Za-z0-9_.]{0,30}$/.test(instagram)) return { error: "Enter your Instagram username, like amara.makes." };
+  if (!/^[A-Za-z0-9_]{0,15}$/.test(twitter)) return { error: "Enter your X username, like amaramakes." };
+
+  const linkedin = webLink(String(details.linkedin ?? ""));
+  const website = webLink(String(details.website ?? ""));
+  if (linkedin === null || linkedin.length > 200 || (linkedin && !/^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(linkedin))) {
+    return { error: "Enter your LinkedIn link, like linkedin.com/in/your-name." };
+  }
+  if (website === null || website.length > 200) return { error: "Enter your website address, like yourname.com." };
+
+  const coverUrl = details.coverUrl;
+  if (coverUrl && !isOwnUpload(coverUrl, "covers", profile.userId)) {
+    return { error: "That cover photo couldn't be used. Upload it again." };
+  }
+  const newCover = coverUrl === undefined ? profile.coverUrl : coverUrl;
+
+  await asUser(profile.userId, (sql) => [
+    sql`update profiles set
+          discipline = ${discipline}, location = ${location}, availability = ${availability},
+          instagram = ${instagram}, twitter = ${twitter}, linkedin = ${linkedin}, website = ${website},
+          cover_url = ${newCover}, updated_at = now()
+        where user_id = ${profile.userId}`,
+  ]);
+
+  const old = profile.coverUrl;
+  if (old && old !== newCover && isOwnUpload(old, "covers", profile.userId)) await del(old).catch(() => {});
+
+  revalidatePath(`/u/${profile.username}`);
+  revalidatePath("/dashboard", "layout");
+  return { error: null, ok: true };
+}

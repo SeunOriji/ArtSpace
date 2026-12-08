@@ -10,15 +10,7 @@ export const metadata: Metadata = {
 
 export default async function PortfolioPage() {
   const profile = await ensureCurrentProfile();
-  const account = profile
-    ? {
-        userId: profile.userId,
-        username: profile.username,
-        displayName: profile.displayName,
-        bio: profile.bio,
-        avatarUrl: profile.avatarUrl,
-      }
-    : null;
+  const account = profile ?? null;
 
   return (
     <div className="mx-auto max-w-[1220px] px-5 py-7 lg:px-8 lg:py-8">

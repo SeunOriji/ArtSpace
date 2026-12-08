@@ -4,12 +4,12 @@ import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { getProfileById } from "@/lib/profiles";
 import { IMAGE_MAX_BYTES, IMAGE_TYPES, uploadPrefix, type UploadFolder } from "@/lib/uploads";
 
-const FOLDERS: UploadFolder[] = ["posts", "avatars"];
+const FOLDERS: UploadFolder[] = ["posts", "avatars", "covers", "works"];
 
 /**
  * Hands the browser a short-lived token to upload one photo straight to Blob
  * storage. Only signed-in people with a profile get one, only for images, and
- * only into their own posts/<userId>/ or avatars/<userId>/ folder.
+ * only into one of their own folders (posts/, avatars/, covers/, works/<userId>/).
  */
 export async function POST(request: Request) {
   const body = (await request.json()) as HandleUploadBody;
