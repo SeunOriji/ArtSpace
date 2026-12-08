@@ -3,7 +3,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { useEffect, useState } from "react";
-import { useAuthStore } from "@/store/auth.store";
 import { useNotificationsStore } from "@/store/notifications.store";
 import { useCommissionsStore } from "@/store/commissions.store";
 import { useCollectorCommissionsStore } from "@/store/collector-commissions.store";
@@ -24,7 +23,6 @@ import { LightboxProvider } from "@/components/artwork-lightbox";
 // server/client hydration mismatch.
 function useRehydratePersistedStores() {
   useEffect(() => {
-    useAuthStore.persist.rehydrate();
     useNotificationsStore.persist.rehydrate();
     useCommissionsStore.persist.rehydrate();
     useCollectorCommissionsStore.persist.rehydrate();

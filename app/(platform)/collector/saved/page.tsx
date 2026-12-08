@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireSignIn } from "@/lib/auth";
 import { SavedView } from "@/components/collector/saved/saved-view";
 
 export const metadata: Metadata = {
@@ -6,6 +7,8 @@ export const metadata: Metadata = {
   description: "Works you've saved from Discover and the Marketplace.",
 };
 
-export default function CollectorSavedPage() {
+export default async function CollectorSavedPage() {
+  await requireSignIn("/collector/saved");
+
   return <SavedView />;
 }

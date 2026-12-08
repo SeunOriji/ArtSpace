@@ -13,7 +13,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { useAuthStore } from "@/store/auth.store";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { stats, topWorks, sources } from "@/components/dashboard/analytics/analytics-view";
 
 type RangeKey = "7d" | "30d" | "90d" | "custom";
@@ -121,7 +121,7 @@ export function ExportReportModal() {
   });
   const [format, setFormat] = useState<Format>("pdf");
   const [emailCopy, setEmailCopy] = useState(false);
-  const user = useAuthStore((s) => s.user);
+  const user = useCurrentUser();
 
   const selectedSections = useMemo(
     () => new Set(sectionOptions.filter((s) => sections[s.key]).map((s) => s.key)),

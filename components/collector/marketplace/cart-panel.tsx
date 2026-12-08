@@ -7,7 +7,7 @@ import { cn, formatNaira } from "@/lib/utils";
 import { SHIPPING_PER_ITEM } from "@/lib/collector-works";
 import { DEFAULT_DELIVERY_ADDRESS, useCartStore, type CartItem } from "@/store/cart.store";
 import { useOrdersStore, type Order } from "@/store/orders.store";
-import { useAuthStore } from "@/store/auth.store";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useHasMounted } from "@/hooks/use-has-mounted";
 
 const PROMO_CODES: Record<string, number> = { WELCOME10: 0.1 };
@@ -47,7 +47,7 @@ export function CartPanel({ onClose, className }: CartPanelProps) {
   const removeItem = useCartStore((s) => s.removeItem);
   const clearCart = useCartStore((s) => s.clear);
   const placeOrder = useOrdersStore((s) => s.placeOrder);
-  const buyerName = useAuthStore((s) => s.user?.name);
+  const buyerName = useCurrentUser()?.name;
   const [promoInput, setPromoInput] = useState("");
   const [appliedCode, setAppliedCode] = useState<string | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);

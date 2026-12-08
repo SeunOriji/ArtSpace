@@ -1,11 +1,11 @@
 "use client";
 
 import { useHasMounted } from "@/hooks/use-has-mounted";
-import { useAuthStore } from "@/store/auth.store";
+import { useCurrentUser } from "@/hooks/use-current-user";
 
 export function WelcomeHeading() {
   const hasMounted = useHasMounted();
-  const userName = useAuthStore((s) => s.user?.name);
+  const userName = useCurrentUser()?.name;
   const firstName = (hasMounted && userName?.trim().split(/\s+/)[0]) || "Amara";
 
   return (

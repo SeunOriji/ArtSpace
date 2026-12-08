@@ -5,7 +5,8 @@ import Link from "next/link";
 import { Check, ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useHasMounted } from "@/hooks/use-has-mounted";
-import { useAuthStore } from "@/store/auth.store";
+import { useClerk } from "@clerk/nextjs";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useCommissionsStore } from "@/store/commissions.store";
 import {
   useSettingsStore,
@@ -30,8 +31,7 @@ const notificationOptions: { key: NotificationKey; label: string }[] = [
 const planLabels = { free: "Free", studio: "Studio", gallery: "Gallery" } as const;
 
 export function SettingsView() {
-  const hasMounted = useHasMounted();
-  const user = useAuthStore((s) => s.user);
+  const user = useCurrentUser();
 
   return (
     <div className="mx-auto max-w-[760px] px-5 py-7 lg:px-8 lg:py-8">
@@ -47,14 +47,14 @@ export function SettingsView() {
       </div>
 
       <div className="flex flex-col gap-5">
-        {hasMounted && <AccountSection key={user?.id ?? "guest"} />}
+        <AccountSection />
         <PayoutSection />
         <AvailabilitySection />
         <NotificationsSection />
         <Panel title="Plan" description="What you pay and the commission ArtSpace takes on each sale.">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-foreground">
-              You&apos;re on the <span className="font-bold">{planLabels[(hasMounted && user?.plan) || "free"]}</span> plan.
+              You&apos;re on the <span className="font-bold">{planLabels[user?.plan ?? "free"]}</span> plan.
             </p>
             <Link href="/pricing" className="text-sm font-bold text-accent hover:text-accent-hover">
               Compare plans
@@ -103,61 +103,27 @@ const inputClass =
   "w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition focus:border-accent";
 
 function AccountSection() {
-  const user = useAuthStore((s) => s.user);
-  const updateUser = useAuthStore((s) => s.updateUser);
-  const [name, setName] = useState(user?.name ?? "");
-  const [email, setEmail] = useState(user?.email ?? "");
-  const [saved, flashSaved] = useSavedFlash();
-
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    updateUser({ name: name.trim(), email: email.trim() });
-    flashSaved();
-  }
-
-  if (!user) {
-    return (
-      <Panel title="Account" description="Your name and the email we use to reach you.">
-        <p className="text-sm text-foreground-muted">
-          <Link href="/sign-in" className="font-bold text-accent hover:text-accent-hover">
-            Sign in
-          </Link>{" "}
-          to change your account details.
-        </p>
-      </Panel>
-    );
-  }
+  const user = useCurrentUser();
+  const { openUserProfile } = useClerk();
 
   return (
-    <Panel title="Account" description="Your name and the email we use to reach you.">
-      <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
-        <label className="block text-sm font-medium text-foreground-muted">
-          Name
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            minLength={2}
-            maxLength={80}
-            autoComplete="name"
-            className={cn(inputClass, "mt-1.5")}
-          />
-        </label>
-        <label className="block text-sm font-medium text-foreground-muted">
-          Email
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoComplete="email"
-            className={cn(inputClass, "mt-1.5")}
-          />
-        </label>
-        <div className="sm:col-span-2">
-          <SaveButton saved={saved} disabled={name.trim().length < 2} />
+    <Panel
+      title="Account"
+      description="Your name, email, password, two-step sign-in and the devices you're signed in on."
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-bold text-foreground">{user?.name || "—"}</p>
+          <p className="truncate text-sm text-foreground-muted">{user?.email}</p>
         </div>
-      </form>
+        <button
+          type="button"
+          onClick={() => openUserProfile()}
+          className="rounded-xl border border-border px-4 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-surface-raised"
+        >
+          Manage account
+        </button>
+      </div>
     </Panel>
   );
 }

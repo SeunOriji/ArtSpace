@@ -18,7 +18,7 @@ import { useCollectorMessagesStore } from "@/store/collector-messages.store";
 import { useHasMounted } from "@/hooks/use-has-mounted";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { useCollection } from "@/hooks/use-collection";
-import { useAuthStore } from "@/store/auth.store";
+import { useCurrentUser } from "@/hooks/use-current-user";
 
 export const collectorNavItems = [
   { label: "Discover", href: "/collector", icon: Compass },
@@ -36,7 +36,7 @@ export function CollectorSidebar() {
   const hasMounted = useHasMounted();
   const unreadMessagesCount = useCollectorMessagesStore((s) => s.totalUnreadCount());
   const handleLogout = useSignOut();
-  const userName = useAuthStore((s) => s.user?.name);
+  const userName = useCurrentUser()?.name;
   const collection = useCollection();
   const collectorName = (hasMounted && userName) || "Chidi Eze";
 

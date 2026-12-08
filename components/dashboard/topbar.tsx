@@ -6,7 +6,7 @@ import type { FormEvent } from "react";
 import { Bell, Search, Upload, ShoppingBag, Palette, BarChart2, LogOut } from "lucide-react";
 import { useNotificationsStore } from "@/store/notifications.store";
 import { useCommissionsStore } from "@/store/commissions.store";
-import { useAuthStore } from "@/store/auth.store";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useHasMounted } from "@/hooks/use-has-mounted";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { initialsFromName } from "@/lib/utils";
@@ -29,7 +29,7 @@ const DEMO_ARTIST_NAME = "Amara Okonkwo";
 
 export function Topbar() {
   const hasMounted = useHasMounted();
-  const userName = useAuthStore((s) => s.user?.name);
+  const userName = useCurrentUser()?.name;
   const artistName = (hasMounted && userName) || DEMO_ARTIST_NAME;
   const artistInitials = initialsFromName(artistName);
   const unreadCount = useNotificationsStore((s) => s.unreadCount());

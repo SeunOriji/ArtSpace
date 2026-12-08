@@ -1,20 +1,40 @@
 const isDev = process.env.NODE_ENV !== "production";
 
+// Clerk's Frontend API host is encoded in the publishable key: pk_<env>_<base64("host$")>.
+function clerkFrontendApiOrigin() {
+  const key = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "";
+  const encoded = key.split("_")[2];
+  if (!encoded) return null;
+  const host = Buffer.from(encoded, "base64").toString("utf8").replace(/\$$/, "");
+  return /^[a-z0-9.-]+$/i.test(host) ? `https://${host}` : null;
+}
+
+const clerkApi = clerkFrontendApiOrigin();
+// Sign-in needs Clerk's API, its profile images, and Cloudflare's bot check.
+const clerk = {
+  script: [clerkApi, "https://challenges.cloudflare.com", "https://*.protect.clerk.com"],
+  connect: [clerkApi, "https://*.protect.clerk.com:*"],
+  frame: ["https://challenges.cloudflare.com", "https://*.protect.clerk.com"],
+  img: ["https://img.clerk.com"],
+};
+const list = (values) => values.filter(Boolean).join(" ");
+
 const imageHosts = ["https://res.cloudinary.com", "https://images.unsplash.com", "https://images.metmuseum.org"];
 
 // Content Security Policy: the browser only loads scripts, images and connections from the sources
 // listed here, which stops injected scripts from running or sending data elsewhere.
 // Next.js needs 'unsafe-inline' for its own bootstrap scripts, and 'unsafe-eval' in development only.
-// Add the sign-in and payment providers' domains here when they are connected.
+// Add payment providers' domains here when they are connected.
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} ${list(clerk.script)}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${imageHosts.join(" ")}`,
+  `img-src 'self' data: blob: ${list([...imageHosts, ...clerk.img])}`,
   "media-src 'self' blob:",
   "font-src 'self'",
-  `connect-src 'self'${isDev ? " ws:" : ""}`,
-  "frame-src 'none'",
+  `connect-src 'self'${isDev ? " ws:" : ""} ${list(clerk.connect)}`,
+  `frame-src ${list(clerk.frame)}`,
+  "worker-src 'self' blob:",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",

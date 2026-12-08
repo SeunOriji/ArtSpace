@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Archivo, Manrope } from "next/font/google";
 import "./globals.css";
+import { ClerkProvider } from "@clerk/nextjs";
 import { Providers } from "@/components/providers";
+import { clerkAppearance } from "@/lib/clerk-appearance";
 
 const archivo = Archivo({
   subsets: ["latin"],
@@ -50,7 +52,15 @@ export default function RootLayout({
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${archivo.variable} ${manrope.variable}`}>
       <body>
-        <Providers>{children}</Providers>
+        <ClerkProvider
+          appearance={clerkAppearance}
+          signInUrl="/sign-in"
+          signUpUrl="/sign-up"
+          afterSignOutUrl="/"
+          telemetry={false}
+        >
+          <Providers>{children}</Providers>
+        </ClerkProvider>
       </body>
     </html>
   );
