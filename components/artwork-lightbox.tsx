@@ -229,3 +229,21 @@ export function ArtworkThumbnail({ artwork, sizes, className, priority }: Artwor
     </motion.div>
   );
 }
+
+/** A plain button that opens `artwork` in the lightbox. */
+export function ViewArtworkButton({
+  artwork,
+  className,
+  children,
+}: {
+  artwork: LightboxArtwork;
+  className?: string;
+  children: ReactNode;
+}) {
+  const { open } = useArtworkLightbox();
+  return (
+    <button type="button" onClick={() => open(artwork)} className={className}>
+      {children}
+    </button>
+  );
+}

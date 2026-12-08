@@ -16,6 +16,7 @@ import {
 import { useCartStore } from "@/store/cart.store";
 import { useInteractionsStore } from "@/store/interactions.store";
 import { useHasMounted } from "@/hooks/use-has-mounted";
+import { useQueryParamOnMount } from "@/hooks/use-query-param";
 import { CartPanel, cartTotals, itemCountLabel, useCartItems, useIsInCart } from "./cart-panel";
 
 type Chip = "all" | "new" | "limited" | "under200k" | "following";
@@ -250,6 +251,7 @@ export function MarketplaceView() {
   const [chip, setChip] = useState<Chip>("all");
   const [sortBy, setSortBy] = useState<SortBy>("trending");
   const [query, setQuery] = useState("");
+  useQueryParamOnMount("q", setQuery);
   const [filters, setFilters] = useState<Filters>({ medium: "all", maxPrice: PRICE_MAX, shipFrom: [] });
   const [cartOpen, setCartOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);

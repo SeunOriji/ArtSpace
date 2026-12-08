@@ -15,6 +15,7 @@ import {
   useIsInCart,
 } from "@/components/collector/marketplace/cart-panel";
 import { useCartStore } from "@/store/cart.store";
+import { useQueryParamOnMount } from "@/hooks/use-query-param";
 
 type Medium = "african-art" | "painting" | "sculpture" | "textile" | "ceramics";
 type Tag = "limited" | "sale" | "commission" | "new";
@@ -175,6 +176,7 @@ function inPriceRange(price: number, range: PriceRange) {
 
 export function MarketplaceView() {
   const [search, setSearch] = useState("");
+  useQueryParamOnMount("q", setSearch);
   const [activeChip, setActiveChip] = useState<Chip>("all");
   const [activeMedium, setActiveMedium] = useState<Medium | "all">("all");
   const [activePrice, setActivePrice] = useState<PriceRange>("all");

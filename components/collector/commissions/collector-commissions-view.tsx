@@ -255,7 +255,10 @@ function ActiveCard({ commission }: { commission: CollectorCommission }) {
         ) : (
           <>
             <p className="text-xs text-foreground-muted">Nothing needed from you right now. {firstName} will post the next update.</p>
-            <Link href="/collector/messages" className="text-sm font-bold text-accent hover:text-accent-hover">
+            <Link
+              href={`/collector/messages?with=${encodeURIComponent(commission.artist)}`}
+              className="text-sm font-bold text-accent hover:text-accent-hover"
+            >
               Message {firstName}
             </Link>
           </>

@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { FormEvent } from "react";
 import { Bell, Search, Upload, ShoppingBag, Palette, BarChart2, LogOut } from "lucide-react";
 import { useNotificationsStore } from "@/store/notifications.store";
 import { useCommissionsStore } from "@/store/commissions.store";
@@ -33,13 +35,20 @@ export function Topbar() {
   const unreadCount = useNotificationsStore((s) => s.unreadCount());
   const newCommissionsCount = useCommissionsStore((s) => s.newRequestsCount());
   const handleLogout = useSignOut();
+  const router = useRouter();
+
+  function handleSearch(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
+    router.push(q ? `/dashboard/marketplace?q=${encodeURIComponent(q)}` : "/dashboard/marketplace");
+  }
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border bg-background/90 backdrop-blur-md px-4 lg:px-6">
       {/* Search */}
-      <div className="flex-1 max-w-sm">
+      <form className="flex-1 max-w-sm" role="search" onSubmit={handleSearch}>
         <label htmlFor="dashboard-search" className="sr-only">
-          Search
+          Search the marketplace
         </label>
         <div className="relative">
           <Search
@@ -48,12 +57,13 @@ export function Topbar() {
           />
           <input
             id="dashboard-search"
+            name="q"
             type="search"
-            placeholder="Search..."
+            placeholder="Search works and artists…"
             className="w-full rounded-xl border border-border bg-surface py-2 pl-9 pr-4 text-sm text-foreground placeholder-foreground-subtle outline-none transition focus:border-accent"
           />
         </div>
-      </div>
+      </form>
 
       <div className="ml-auto flex items-center gap-3">
         {/* Upload CTA */}

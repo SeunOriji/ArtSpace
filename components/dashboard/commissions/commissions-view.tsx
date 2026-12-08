@@ -63,12 +63,12 @@ function RequestCard({ request }: { request: CommissionRequest }) {
                 Send a quote
               </button>
             )}
-            <button
-              type="button"
+            <Link
+              href={`/dashboard/messages?with=${encodeURIComponent(request.clientName)}`}
               className="rounded-lg border border-border-subtle px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-surface-overlay"
             >
               Message
-            </button>
+            </Link>
             {isNew && (
               <button
                 type="button"

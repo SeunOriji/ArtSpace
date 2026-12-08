@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Shield, Users, CheckCircle2 } from "lucide-react";
 import { artworks } from "@/lib/artworks";
-import { ArtworkThumbnail } from "@/components/artwork-lightbox";
+import { ArtworkThumbnail, ViewArtworkButton } from "@/components/artwork-lightbox";
 
 const stats = [
   { icon: Users, value: "10,000+", label: "Artists onboarded" },
@@ -103,9 +103,18 @@ export function Hero() {
                     <p className="text-xs text-foreground-subtle">Oil on canvas</p>
                   </div>
                 </div>
-                <button className="mt-3 w-full rounded-full bg-accent py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-hover">
+                <ViewArtworkButton
+                  artwork={{
+                    id: `hero-${heroArtwork.id}`,
+                    image: heroArtwork.image,
+                    imageLarge: heroArtwork.imageLarge,
+                    title: heroArtwork.title,
+                    artist: heroArtwork.artist,
+                  }}
+                  className="mt-3 w-full rounded-full bg-accent py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
+                >
                   View artwork
-                </button>
+                </ViewArtworkButton>
               </div>
             </div>
 

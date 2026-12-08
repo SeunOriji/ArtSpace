@@ -12,6 +12,7 @@ import {
   Video,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useQueryParamOnMount } from "@/hooks/use-query-param";
 import { useMessagesStore, type MessagesStore, type Thread } from "@/store/messages.store";
 
 function ThreadRow({
@@ -231,6 +232,12 @@ export function MessagesView({ useStore = useMessagesStore }: { useStore?: Messa
 
   const [selectedId, setSelectedId] = useState<string | null>(threads[0]?.id ?? null);
   const [query, setQuery] = useState("");
+
+  // Links like ?with=Chidi%20Eze open that person's conversation.
+  useQueryParamOnMount("with", (name) => {
+    const thread = threads.find((t) => t.name.toLowerCase() === name.toLowerCase());
+    if (thread) handleSelect(thread.id);
+  });
 
   const selectedThread = useMemo(
     () => threads.find((t) => t.id === selectedId),

@@ -13,9 +13,9 @@ import {
   MoreHorizontal,
   Play,
   Plus,
-  Share2,
 } from "lucide-react";
 import { cn, formatNairaShort, formatNumber } from "@/lib/utils";
+import { ShareButton } from "@/components/share-button";
 import { artworks } from "@/lib/artworks";
 import { useInteractionsStore, type WorkComment } from "@/store/interactions.store";
 import { WorkCommentsModal } from "@/components/dashboard/portfolio/work-comments-modal";
@@ -272,10 +272,11 @@ function PostCard({ post }: { post: FeedPost }) {
           <MessageCircle size={17} />
           {formatNumber(commentCount)}
         </button>
-        <button type="button" className="flex items-center gap-2 transition-colors hover:text-foreground">
-          <Share2 size={17} />
-          Share
-        </button>
+        <ShareButton
+          title={`${post.author} on ArtSpace`}
+          path="/dashboard/feed"
+          className="flex items-center gap-2 transition-colors hover:text-foreground"
+        />
       </div>
 
       <WorkCommentsModal

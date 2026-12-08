@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -12,7 +13,6 @@ import {
   MessageCircle,
   Play,
   Search,
-  Share2,
 } from "lucide-react";
 import { ArtworkThumbnail } from "@/components/artwork-lightbox";
 import { WorkCommentsModal } from "@/components/dashboard/portfolio/work-comments-modal";
@@ -22,6 +22,7 @@ import { useInteractionsStore } from "@/store/interactions.store";
 import { useNotificationsStore } from "@/store/notifications.store";
 import { useHasMounted } from "@/hooks/use-has-mounted";
 import { useCountdown } from "@/hooks/use-countdown";
+import { ShareButton } from "@/components/share-button";
 
 type Tab = "for-you" | "following";
 
@@ -199,10 +200,11 @@ function EngagementRow({ postId, likes, comments, workId }: { postId: string; li
         <MessageCircle size={17} />
         {formatNumber(comments + (hasMounted ? storedCommentCount : 0))}
       </button>
-      <button type="button" className="flex items-center gap-2 transition-colors hover:text-foreground">
-        <Share2 size={17} />
-        Share
-      </button>
+      <ShareButton
+        title="ArtSpace"
+        path={workId ? "/collector/marketplace" : "/collector"}
+        className="flex items-center gap-2 transition-colors hover:text-foreground"
+      />
       {workId && <SaveButton workId={workId} className="ml-auto" />}
 
       <WorkCommentsModal
@@ -523,6 +525,13 @@ function Watchlist() {
 
 export function DiscoverView() {
   const [tab, setTab] = useState<Tab>("for-you");
+  const router = useRouter();
+
+  function handleSearch(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
+    router.push(q ? `/collector/marketplace?q=${encodeURIComponent(q)}` : "/collector/marketplace");
+  }
   const [followedIds, setFollowedIds] = useState<Record<string, boolean>>({});
   const hasMounted = useHasMounted();
   const unreadCount = useNotificationsStore((s) => s.unreadCount());
@@ -535,7 +544,7 @@ export function DiscoverView() {
       <div className="min-w-0 flex-1 xl:border-r xl:border-border">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-md lg:px-6">
           <h1 className="font-heading text-lg font-extrabold text-foreground lg:hidden">Discover</h1>
-          <div className="hidden max-w-sm flex-1 lg:block">
+          <form className="hidden max-w-sm flex-1 lg:block" role="search" onSubmit={handleSearch}>
             <label htmlFor="collector-search" className="sr-only">
               Search artists, works, styles
             </label>
@@ -543,12 +552,13 @@ export function DiscoverView() {
               <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground-subtle" />
               <input
                 id="collector-search"
+                name="q"
                 type="search"
                 placeholder="Search artists, works, styles…"
                 className="w-full rounded-xl border border-border bg-surface py-2 pl-9 pr-4 text-sm text-foreground placeholder-foreground-subtle outline-none transition focus:border-accent"
               />
             </div>
-          </div>
+          </form>
           <div className="ml-auto flex items-center gap-3">
             <div className="hidden gap-1.5 sm:flex">
               {(
@@ -572,13 +582,13 @@ export function DiscoverView() {
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              aria-label="Search"
+            <Link
+              href="/collector/marketplace"
+              aria-label="Search the marketplace"
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface text-foreground-muted transition-colors hover:text-foreground lg:hidden"
             >
               <Search size={17} />
-            </button>
+            </Link>
             <Link
               href="/dashboard/notifications"
               aria-label="Notifications"
