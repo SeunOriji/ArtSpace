@@ -381,7 +381,7 @@ export function EditProfileModal({ account }: { account: AccountProfile | null }
                 disabled={saving || Boolean(usernameError)}
                 className="flex-1 rounded-xl bg-accent px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
               >
-                {saving ? "Saving…" : "Save changes"}
+                {saving ? "Savingâ€¦" : "Save changes"}
               </button>
             </div>
           </DialogFooter>
