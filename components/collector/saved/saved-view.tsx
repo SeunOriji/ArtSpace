@@ -7,9 +7,8 @@ import { Bookmark, ShoppingCart } from "lucide-react";
 import { CollectorPageHeader } from "@/components/collector/collector-page-header";
 import { CollectorWorkCard } from "@/components/collector/marketplace/marketplace-view";
 import { useCartItems } from "@/components/collector/marketplace/cart-panel";
-import { collectorWorks, type CollectorWork } from "@/lib/collector-works";
+import type { CollectorWork } from "@/lib/collector-works";
 import { formatNaira } from "@/lib/utils";
-import { useHasMounted } from "@/hooks/use-has-mounted";
 import { useInteractionsStore } from "@/store/interactions.store";
 
 /** A saved work that can't be bought right now. */
@@ -28,18 +27,11 @@ interface SavedViewProps {
 }
 
 export function SavedView({ listings = [], showcase = [] }: SavedViewProps) {
-  const hasMounted = useHasMounted();
   const savedIds = useInteractionsStore((s) => s.savedWorkIds);
   const cartItems = useCartItems();
 
   // Real works come from the server; hide one as soon as it's unsaved here.
-  const saved = useMemo(
-    () => [
-      ...listings.filter((w) => savedIds[w.id] !== false),
-      ...(hasMounted ? collectorWorks.filter((w) => savedIds[w.id]) : []),
-    ],
-    [hasMounted, savedIds, listings]
-  );
+  const saved = useMemo(() => listings.filter((w) => savedIds[w.id] !== false), [savedIds, listings]);
   const shown = showcase.filter((w) => savedIds[w.id] !== false);
   const savedValue = saved.reduce((sum, w) => sum + w.price, 0);
 
@@ -68,7 +60,7 @@ export function SavedView({ listings = [], showcase = [] }: SavedViewProps) {
         }
       />
 
-      {!hasMounted && saved.length === 0 && shown.length === 0 ? null : saved.length === 0 && shown.length === 0 ? (
+      {saved.length === 0 && shown.length === 0 ? (
         <div className="flex flex-col items-center rounded-2xl border border-dashed border-border px-6 py-16 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-overlay text-gold">
             <Bookmark size={20} />

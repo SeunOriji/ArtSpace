@@ -7,7 +7,6 @@ import { ArtworkThumbnail } from "@/components/artwork-lightbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn, formatNaira, formatNairaShort } from "@/lib/utils";
 import {
-  collectorWorks,
   collectorWorkToCartItem,
   type CollectorMedium,
   type CollectorWork,
@@ -263,9 +262,9 @@ export function CollectorWorkCard({ work }: { work: CollectorWork }) {
   );
 }
 
-/** `listings` are real works for sale; the sample works follow them until there are enough real ones. */
+/** Every work for sale right now, from the database. */
 export function MarketplaceView({ listings = [] }: { listings?: CollectorWork[] }) {
-  const allWorks = useMemo(() => [...listings, ...collectorWorks], [listings]);
+  const allWorks = listings;
   const [chip, setChip] = useState<Chip>("all");
   const [sortBy, setSortBy] = useState<SortBy>("trending");
   const [query, setQuery] = useState("");
@@ -438,7 +437,14 @@ export function MarketplaceView({ listings = [] }: { listings?: CollectorWork[] 
               ))}
             </div>
 
-            {visibleWorks.length === 0 ? (
+            {allWorks.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 py-20 text-center">
+                <p className="font-heading text-base font-extrabold text-foreground">Nothing for sale yet</p>
+                <p className="max-w-sm text-sm text-foreground-muted">
+                  Works appear here as soon as artists publish them for sale. Check back soon.
+                </p>
+              </div>
+            ) : visibleWorks.length === 0 ? (
               <div className="flex flex-col items-center gap-3 py-20 text-center">
                 <p className="font-heading text-base font-extrabold text-foreground">No works match these filters</p>
                 <button type="button" onClick={resetAll} className="text-sm font-bold text-accent hover:text-accent-hover">
