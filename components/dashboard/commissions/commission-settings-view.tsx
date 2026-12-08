@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Plus, X } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, createId } from "@/lib/utils";
 import {
   useCommissionsStore,
   COMMISSION_TYPES,
@@ -57,7 +57,7 @@ export function CommissionSettingsView() {
   function addTier() {
     setDraft((d) => ({
       ...d,
-      tiers: [...d.tiers, { id: `tier-${Date.now()}`, label: "New tier", sizeLabel: "Describe size", fromPrice: 0 }],
+      tiers: [...d.tiers, { id: createId(), label: "New tier", sizeLabel: "Describe size", fromPrice: 0 }],
     }));
   }
 

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { createId } from "@/lib/utils";
 
 export interface SharedArtwork {
   title: string;
@@ -164,7 +165,7 @@ export const useMessagesStore = create<MessagesState>()(
                   timeLabel: "Now",
                   messages: [
                     ...t.messages,
-                    { id: `m${Date.now()}`, from: "me", text, timeLabel: "Now" },
+                    { id: createId(), from: "me", text, timeLabel: "Now" },
                   ],
                 }
               : t

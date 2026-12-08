@@ -3,6 +3,7 @@ import { PortfolioPreview } from "@/components/dashboard/portfolio-preview";
 import { VerificationCard } from "@/components/dashboard/verification-card";
 import { StatsCard } from "@/components/dashboard/stats-card";
 import { ActivityFeed } from "@/components/dashboard/activity-feed";
+import { WelcomeHeading } from "@/components/dashboard/welcome-heading";
 
 const completePct = 40;
 
@@ -12,9 +13,7 @@ export default function DashboardPage() {
       {/* Header */}
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="font-heading text-2xl font-bold text-foreground lg:text-3xl">
-            Let&apos;s set up your studio, Amara.
-          </h1>
+          <WelcomeHeading />
           <p className="mt-1 text-sm text-foreground-muted">
             Complete your profile to start selling your work.
           </p>

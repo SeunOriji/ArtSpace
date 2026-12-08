@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Bell, Search, Upload, ShoppingBag, Palette, BarChart2, LogOut } from "lucide-react";
 import { useNotificationsStore } from "@/store/notifications.store";
 import { useCommissionsStore } from "@/store/commissions.store";
 import { useAuthStore } from "@/store/auth.store";
 import { useHasMounted } from "@/hooks/use-has-mounted";
+import { useSignOut } from "@/hooks/use-sign-out";
+import { initialsFromName } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,22 +22,17 @@ const moreLinks = [
   { label: "Analytics", href: "/dashboard/analytics", icon: BarChart2 },
 ];
 
-interface TopbarProps {
-  artistName?: string;
-  artistInitials?: string;
-}
+/** Shown until the persisted session loads, and for the signed-out demo. */
+const DEMO_ARTIST_NAME = "Amara Okonkwo";
 
-export function Topbar({ artistName = "Amara Obi", artistInitials = "AO" }: TopbarProps) {
-  const router = useRouter();
+export function Topbar() {
   const hasMounted = useHasMounted();
+  const userName = useAuthStore((s) => s.user?.name);
+  const artistName = (hasMounted && userName) || DEMO_ARTIST_NAME;
+  const artistInitials = initialsFromName(artistName);
   const unreadCount = useNotificationsStore((s) => s.unreadCount());
   const newCommissionsCount = useCommissionsStore((s) => s.newRequestsCount());
-  const clearAuth = useAuthStore((s) => s.clearAuth);
-
-  function handleLogout() {
-    clearAuth();
-    router.push("/");
-  }
+  const handleLogout = useSignOut();
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border bg-background/90 backdrop-blur-md px-4 lg:px-6">

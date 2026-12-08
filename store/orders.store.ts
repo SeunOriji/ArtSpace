@@ -16,6 +16,7 @@ export interface Order {
 interface OrdersState {
   orders: Order[];
   placeOrder: (order: Omit<Order, "id" | "placedAt" | "status">) => Order;
+  clear: () => void;
 }
 
 function orderNumber() {
@@ -36,6 +37,7 @@ export const useOrdersStore = create<OrdersState>()(
         set((s) => ({ orders: [order, ...s.orders] }));
         return order;
       },
+      clear: () => set({ orders: [] }),
     }),
     { name: "artspace-orders", skipHydration: true }
   )

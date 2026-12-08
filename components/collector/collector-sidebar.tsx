@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Bookmark,
   CalendarDays,
@@ -15,8 +15,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMessagesStore } from "@/store/messages.store";
-import { useAuthStore } from "@/store/auth.store";
 import { useHasMounted } from "@/hooks/use-has-mounted";
+import { useSignOut } from "@/hooks/use-sign-out";
 
 export const collectorNavItems = [
   { label: "Discover", href: "/collector", icon: Compass },
@@ -31,15 +31,9 @@ export const collectorNavItems = [
 
 export function CollectorSidebar() {
   const pathname = usePathname();
-  const router = useRouter();
   const hasMounted = useHasMounted();
   const unreadMessagesCount = useMessagesStore((s) => s.totalUnreadCount());
-  const clearAuth = useAuthStore((s) => s.clearAuth);
-
-  function handleLogout() {
-    clearAuth();
-    router.push("/");
-  }
+  const handleLogout = useSignOut();
 
   return (
     <aside className="hidden h-screen w-[236px] flex-shrink-0 flex-col border-r border-border bg-surface lg:flex">

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { createId } from "@/lib/utils";
 
 export interface WorkComment {
   id: string;
@@ -18,21 +19,26 @@ interface InteractionsState {
   addComment: (workId: string, text: string) => void;
   reportWork: (workId: string) => void;
   toggleSave: (workId: string) => void;
+  reset: () => void;
 }
+
+const emptyInteractions = {
+  likedWorkIds: {},
+  commentsByWork: {},
+  reportedWorkIds: {},
+  savedWorkIds: {},
+};
 
 export const useInteractionsStore = create<InteractionsState>()(
   persist(
     (set) => ({
-      likedWorkIds: {},
-      commentsByWork: {},
-      reportedWorkIds: {},
-      savedWorkIds: {},
+      ...emptyInteractions,
       toggleLike: (workId) =>
         set((s) => ({ likedWorkIds: { ...s.likedWorkIds, [workId]: !s.likedWorkIds[workId] } })),
       addComment: (workId, text) =>
         set((s) => {
           const comment: WorkComment = {
-            id: `${workId}-${Date.now()}`,
+            id: createId(),
             author: "You",
             authorInitials: "Y",
             text,
@@ -48,6 +54,7 @@ export const useInteractionsStore = create<InteractionsState>()(
       reportWork: (workId) => set((s) => ({ reportedWorkIds: { ...s.reportedWorkIds, [workId]: true } })),
       toggleSave: (workId) =>
         set((s) => ({ savedWorkIds: { ...s.savedWorkIds, [workId]: !s.savedWorkIds[workId] } })),
+      reset: () => set(emptyInteractions),
     }),
     { name: "artspace-interactions", skipHydration: true }
   )
