@@ -4,7 +4,7 @@ import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { getProfileById } from "@/lib/profiles";
 import { IMAGE_MAX_BYTES, IMAGE_TYPES, VIDEO_MAX_BYTES, VIDEO_TYPES, uploadPrefix, type UploadFolder } from "@/lib/uploads";
 
-const FOLDERS: UploadFolder[] = ["posts", "avatars", "covers", "works"];
+const FOLDERS: UploadFolder[] = ["posts", "avatars", "covers", "works", "events"];
 
 /**
  * Hands the browser a short-lived token to upload one photo (or an artist's video) straight to Blob

@@ -1,6 +1,6 @@
 /** Photos people upload live in the public Blob store, in a folder of their own per kind. */
 
-export type UploadFolder = "posts" | "avatars" | "covers" | "works";
+export type UploadFolder = "posts" | "avatars" | "covers" | "works" | "events";
 
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const IMAGE_MAX_BYTES = 8 * 1024 * 1024;

@@ -1,16 +1,16 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CalendarDays, CheckCircle2, List, MapPin, Search } from "lucide-react";
 import { EventDetailsDialog, useEventBooking } from "./event-details-dialog";
+import { MyEvents } from "./my-events";
 import { cn } from "@/lib/utils";
 import {
   badgeText,
   badgeTone,
   cityLabels,
-  events,
-  featuredEvent,
   formatEventPrice,
   typeLabels,
   type CityKey,
@@ -28,8 +28,11 @@ const chips: { key: Chip; label: string }[] = [
   { key: "virtual", label: "Virtual" },
 ];
 
-/** Event listings shared by artists and collectors; pass `submitHref` to show the "Submit event" button. */
-export function EventsView({ submitHref }: { submitHref?: string }) {
+/**
+ * Upcoming events, shared by artists and collectors. Pass `submitHref` to show the
+ * "Host an event" button, and `mine` to list the viewer's own events above.
+ */
+export function EventsView({ events, mine = [], submitHref }: { events: EventItem[]; mine?: EventItem[]; submitHref?: string }) {
   const [search, setSearch] = useState("");
   const [activeChip, setActiveChip] = useState<Chip>("all");
   const [activeType, setActiveType] = useState<EventType | "all">("all");
@@ -37,14 +40,15 @@ export function EventsView({ submitHref }: { submitHref?: string }) {
   const [view, setView] = useState<"list" | "calendar">("list");
   const [visibleCount, setVisibleCount] = useState(6);
   const [openEvent, setOpenEvent] = useState<EventItem | null>(null);
-  const featuredBooking = useEventBooking(featuredEvent.id);
+  const featuredEvent = events.find((e) => e.bannerUrl) ?? null;
+  const featuredBooking = useEventBooking(featuredEvent?.id ?? "");
 
   const filtered = useMemo(() => {
     let list = events;
 
     if (search.trim()) {
       const q = search.trim().toLowerCase();
-      list = list.filter((e) => e.title.toLowerCase().includes(q) || e.venue.toLowerCase().includes(q));
+      list = list.filter((e) => [e.title, e.venue, e.hostName].some((s) => s.toLowerCase().includes(q)));
     }
     if (activeChip === "this-week") list = list.filter((e) => e.isThisWeek);
     else if (activeChip === "exhibitions") list = list.filter((e) => e.type === "exhibition");
@@ -56,7 +60,7 @@ export function EventsView({ submitHref }: { submitHref?: string }) {
     if (activeCity !== "all") list = list.filter((e) => e.city === activeCity);
 
     return list;
-  }, [search, activeChip, activeType, activeCity]);
+  }, [events, search, activeChip, activeType, activeCity]);
 
   const visible = filtered.slice(0, visibleCount);
   const canLoadMore = visibleCount < filtered.length;
@@ -134,17 +138,17 @@ export function EventsView({ submitHref }: { submitHref?: string }) {
           <div>
             <h1 className="font-heading text-2xl font-extrabold text-foreground sm:text-3xl">Events</h1>
             <p className="mt-1.5 text-sm text-foreground-muted">
-              Fairs, workshops, talks and exhibitions from artists you follow.
+              Exhibitions, workshops, talks and fairs hosted by artists on ArtSpace.
             </p>
           </div>
           {submitHref && (
             <Link
               href={submitHref}
-              aria-label="Submit event"
+              aria-label="Host an event"
               className="flex flex-shrink-0 items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover"
             >
               <span className="text-base leading-none">+</span>
-              <span className="hidden sm:inline">Submit event</span>
+              <span className="hidden sm:inline">Host an event</span>
             </Link>
           )}
         </div>
@@ -161,38 +165,36 @@ export function EventsView({ submitHref }: { submitHref?: string }) {
           />
         </div>
 
-        {/* Featured event */}
-        <div className="relative mb-6 flex min-h-[220px] items-end overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-surface-overlay to-surface-raised p-7">
-          <div className="absolute inset-0 bg-gradient-to-r from-background/90 via-background/40 to-transparent" />
-          <div className="relative max-w-lg">
-            <div className="mb-3 flex flex-wrap items-center gap-2.5">
-              <span className="rounded-full bg-gold px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-gold-foreground">
-                Featured · Official
-              </span>
-              <span className="text-xs font-semibold text-foreground-muted">{featuredEvent.dateLabel} · Lagos</span>
-            </div>
-            <h2 className="font-heading text-2xl font-extrabold leading-tight text-foreground sm:text-3xl">
-              {featuredEvent.title}
-            </h2>
-            <p className="mt-2.5 text-sm leading-relaxed text-foreground-muted">{featuredEvent.description}</p>
-            <div className="mt-5 flex gap-2.5">
-              <button
-                type="button"
-                onClick={() => setOpenEvent(featuredEvent)}
-                className="rounded-xl bg-accent px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover"
-              >
-                {featuredBooking ? "You're going" : "Get tickets"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpenEvent(featuredEvent)}
-                className="rounded-xl border border-border px-5 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-surface-overlay"
-              >
-                More info
-              </button>
+        <MyEvents events={mine} />
+
+        {/* Featured event: the soonest one with a banner */}
+        {featuredEvent && (
+          <div className="relative mb-6 flex min-h-[220px] items-end overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-surface-overlay to-surface-raised p-7">
+            <Image src={featuredEvent.bannerUrl!} alt="" fill sizes="(min-width: 1024px) 800px, 100vw" className="object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-r from-background/95 via-background/60 to-transparent" />
+            <div className="relative max-w-lg">
+              <div className="mb-3 flex flex-wrap items-center gap-2.5">
+                <span className="rounded-full bg-gold px-3 py-1 text-[10px] font-bold text-gold-foreground">Coming up</span>
+                <span className="text-xs font-semibold text-foreground-muted">
+                  {featuredEvent.dateLabel ?? `${featuredEvent.month} ${Number(featuredEvent.day)}`} · {featuredEvent.venue}
+                </span>
+              </div>
+              <h2 className="font-heading text-2xl font-extrabold leading-tight text-foreground sm:text-3xl">
+                {featuredEvent.title}
+              </h2>
+              <p className="mt-2.5 line-clamp-3 text-sm leading-relaxed text-foreground-muted">{featuredEvent.description}</p>
+              <div className="mt-5 flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setOpenEvent(featuredEvent)}
+                  className="rounded-xl bg-accent px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover"
+                >
+                  {featuredBooking ? "You're going" : featuredEvent.own ? "View your event" : featuredEvent.cta}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Chips + view toggle */}
         <div className="mb-5 flex items-center justify-between gap-3">
@@ -239,7 +241,24 @@ export function EventsView({ submitHref }: { submitHref?: string }) {
           </div>
         </div>
 
-        {view === "calendar" ? (
+        {events.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-border px-6 py-14 text-center">
+            <p className="font-heading text-lg font-bold text-foreground">No upcoming events yet</p>
+            <p className="mx-auto mt-1.5 max-w-sm text-sm text-foreground-muted">
+              {submitHref
+                ? "Host an exhibition, workshop or talk and collectors can RSVP or reserve places."
+                : "When artists announce exhibitions, workshops and talks, they'll show up here."}
+            </p>
+            {submitHref && (
+              <Link
+                href={submitHref}
+                className="mt-4 inline-block rounded-xl bg-accent px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover"
+              >
+                Host an event
+              </Link>
+            )}
+          </div>
+        ) : view === "calendar" ? (
           filtered.length === 0 ? (
             <p className="py-16 text-center text-sm text-foreground-subtle">No events match these filters.</p>
           ) : (
@@ -278,6 +297,7 @@ function EventCard({ event: e, onOpen }: { event: EventItem; onOpen: () => void 
   return (
     <div className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">
       <div className="relative aspect-[16/10] bg-gradient-to-br from-surface-overlay to-surface-raised">
+        {e.bannerUrl && <Image src={e.bannerUrl} alt="" fill sizes="(min-width: 1024px) 300px, 50vw" className="object-cover" />}
         <span className="absolute left-3 top-3 flex flex-col items-center rounded-xl border border-border-subtle bg-background px-3 py-1.5">
           <span className="font-heading text-lg font-extrabold leading-none text-foreground">{e.day}</span>
           <span className="text-[10px] font-semibold uppercase text-foreground-subtle">{e.month}</span>
@@ -295,12 +315,19 @@ function EventCard({ event: e, onOpen }: { event: EventItem; onOpen: () => void 
         <button type="button" onClick={onOpen} className="block max-w-full text-left">
           <p className="truncate font-heading text-base font-bold text-foreground hover:text-accent">{e.title}</p>
         </button>
-        <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-foreground-subtle">
-          <MapPin size={12} />
-          {e.venue}
+        <p className="mt-1 flex items-center gap-1.5 truncate text-xs font-medium text-foreground-subtle">
+          <MapPin size={12} className="flex-shrink-0" />
+          <span className="truncate">{e.venue}</span>
+        </p>
+        <p className="mt-1 truncate text-xs text-foreground-subtle">
+          Hosted by{" "}
+          <Link href={`/u/${e.hostUsername}`} className="font-semibold text-foreground-muted hover:text-accent">
+            {e.own ? "you" : e.hostName}
+          </Link>
         </p>
         <div className="mt-3.5 flex items-center justify-between gap-2">
           <span className={cn("text-sm font-bold", e.price === null ? "text-emerald-400" : "text-foreground")}>
+            {e.tiers.length > 1 ? "From " : ""}
             {formatEventPrice(e.price)}
           </span>
           <EventCta event={e} booked={Boolean(booking)} onOpen={onOpen} />
@@ -332,16 +359,17 @@ function EventCta({ event, booked, onOpen }: { event: EventItem; booked: boolean
 function EventCalendar({ events: list, onOpen }: { events: EventItem[]; onOpen: (e: EventItem) => void }) {
   const months: { month: string; items: EventItem[] }[] = [];
   for (const e of list) {
-    const group = months.find((m) => m.month === e.month);
+    const key = e.startDate.slice(0, 7);
+    const group = months.find((m) => m.month === key);
     if (group) group.items.push(e);
-    else months.push({ month: e.month, items: [e] });
+    else months.push({ month: key, items: [e] });
   }
 
   return (
     <div className="flex flex-col gap-7">
       {months.map(({ month, items }) => (
         <section key={month}>
-          <h2 className="mb-3 font-heading text-lg font-extrabold text-foreground">{monthNames[month] ?? month}</h2>
+          <h2 className="mb-3 font-heading text-lg font-extrabold text-foreground">{monthName(month)}</h2>
           <ul className="divide-y divide-border-subtle overflow-hidden rounded-2xl border border-border-subtle bg-surface">
             {items.map((e) => (
               <CalendarRow key={e.id} event={e} onOpen={() => onOpen(e)} />
@@ -382,8 +410,7 @@ function CalendarRow({ event: e, onOpen }: { event: EventItem; onOpen: () => voi
   );
 }
 
-const monthNames: Record<string, string> = {
-  Jun: "June",
-  Jul: "July",
-  Aug: "August",
-};
+/** "2026-07" as "July 2026". */
+function monthName(key: string) {
+  return new Date(`${key}-01T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+}

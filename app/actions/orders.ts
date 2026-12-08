@@ -264,24 +264,39 @@ export async function cancelOrder(orderId: string): Promise<Result> {
 
 // Event bookings ------------------------------------------------------------
 
-export async function getMyBookings(): Promise<Record<string, { quantity: number; bookedAt: string }>> {
+export async function getMyBookings(): Promise<Record<string, { quantity: number; tier: string; bookedAt: string }>> {
   const { userId } = await auth();
   if (!userId) return {};
-  const [rows] = await asUser(userId, (sql) => [sql`select event_id, quantity, created_at from event_bookings`]);
+  const [rows] = await asUser(userId, (sql) => [sql`select event_id, quantity, tier, created_at from event_bookings`]);
   return Object.fromEntries(
-    (rows as Row[]).map((r) => [r.event_id as string, { quantity: Number(r.quantity), bookedAt: iso(r.created_at)! }])
+    (rows as Row[]).map((r) => [r.event_id as string, { quantity: Number(r.quantity), tier: (r.tier as string) ?? "", bookedAt: iso(r.created_at)! }])
   );
 }
 
-export async function bookEvent(eventId: string, quantity: number): Promise<Result> {
+export async function bookEvent(eventId: string, quantity: number, tier = ""): Promise<Result> {
   const { userId } = await auth();
   if (!userId) return { ok: false, error: "Sign in to book." };
   await ensureCurrentProfile();
-  if (!/^[\w-]{1,60}$/.test(eventId)) return { ok: false, error: "That event doesn't exist." };
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(eventId)) {
+    return { ok: false, error: "That event doesn't exist." };
+  }
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) return { ok: false, error: "Book 1 to 10 places." };
+  const [event] = (await db()`
+    select e.host_id, e.tiers, event_places_taken(e.id) as taken,
+           (select quantity from event_bookings b where b.event_id = e.id and b.user_id = ${userId}) as mine
+    from events e where e.id = ${eventId} and e.status = 'published' and e.end_date >= current_date`) as Row[];
+  if (!event) return { ok: false, error: "That event isn't taking bookings." };
+  if (event.host_id === userId) return { ok: false, error: "You're hosting this event." };
+  const tiers = (event.tiers as { name: string; available: number }[]) ?? [];
+  if (tiers.length && !tiers.some((t) => t.name === tier)) return { ok: false, error: "Choose a ticket type." };
+  if (!tiers.length) tier = "";
+  if (tiers.length) {
+    const left = tiers.reduce((n, t) => n + Number(t.available), 0) - Number(event.taken) + Number(event.mine ?? 0);
+    if (quantity > left) return { ok: false, error: left > 0 ? `Only ${left} left.` : "This event is full." };
+  }
   await asUser(userId, (sql) => [
-    sql`insert into event_bookings (user_id, event_id, quantity) values (${userId}, ${eventId}, ${quantity})
-        on conflict (user_id, event_id) do update set quantity = excluded.quantity`,
+    sql`insert into event_bookings (user_id, event_id, quantity, tier) values (${userId}, ${eventId}, ${quantity}, ${tier})
+        on conflict (user_id, event_id) do update set quantity = excluded.quantity, tier = excluded.tier`,
   ]);
   return { ok: true };
 }

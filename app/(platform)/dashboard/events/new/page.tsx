@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
+import { requireSignIn } from "@/lib/auth";
 import { SubmitEventForm } from "@/components/dashboard/events/submit-event-form";
 
 export const metadata: Metadata = {
-  title: "Submit an Event",
-  description: "Submit an exhibition, fair, workshop or talk for review.",
+  title: "Host an Event",
+  description: "List an exhibition, fair, workshop or talk.",
 };
 
-export default function NewEventPage() {
+export default async function NewEventPage() {
+  const userId = await requireSignIn("/dashboard/events/new");
   return (
     <div className="px-5 pt-7 sm:px-8 sm:pt-8">
-      <SubmitEventForm />
+      <SubmitEventForm userId={userId} />
     </div>
   );
 }

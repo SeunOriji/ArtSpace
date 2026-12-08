@@ -3,8 +3,11 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ImagePlus, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { ChevronLeft, ImagePlus, Loader2, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { createEvent } from "@/app/actions/events";
+import { resizeImageToBlob } from "@/lib/resize-image";
+import { uploadImage } from "@/lib/upload-image";
 
 type EventType = "exhibition" | "fair" | "workshop" | "talk";
 type LocationMode = "in-person" | "virtual";
@@ -23,7 +26,7 @@ const eventTypes: { key: EventType; label: string }[] = [
   { key: "talk", label: "Talk" },
 ];
 
-const ALLOWED_BANNER_TYPES = ["image/jpeg", "image/png"];
+const ALLOWED_BANNER_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BANNER_BYTES = 10 * 1024 * 1024;
 
 function isHttpUrl(value: string): boolean {
@@ -41,31 +44,32 @@ function nextTierId(): string {
   return `tier-${tierSeq}`;
 }
 
-export function SubmitEventForm() {
+export function SubmitEventForm({ userId }: { userId: string }) {
   const router = useRouter();
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const titleId = useId();
 
   const [eventType, setEventType] = useState<EventType>("exhibition");
-  const [title, setTitle] = useState("New Voices: Group Show");
-  const [startDate, setStartDate] = useState("2026-06-26");
-  const [endDate, setEndDate] = useState("2026-06-30");
+  const [title, setTitle] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [startTime, setStartTime] = useState("");
   const [locationMode, setLocationMode] = useState<LocationMode>("in-person");
-  const [venue, setVenue] = useState("Rele Gallery");
-  const [city, setCity] = useState("Lagos, Nigeria");
+  const [venue, setVenue] = useState("");
+  const [city, setCity] = useState("");
   const [streamLink, setStreamLink] = useState("");
-  const [description, setDescription] = useState(
-    "A group show spotlighting five emerging painters and sculptors working across Lagos. Opening night reception included."
-  );
-  const [ticketed, setTicketed] = useState(true);
-  const [tiers, setTiers] = useState<TicketTier[]>([
-    { id: nextTierId(), name: "General admission", price: "5000", available: "200" },
-    { id: nextTierId(), name: "VIP + opening reception", price: "15000", available: "50" },
-    { id: nextTierId(), name: "Student", price: "2500", available: "100" },
+  const [description, setDescription] = useState("");
+  const [ticketed, setTicketed] = useState(false);
+  const [tiers, setTiers] = useState<TicketTier[]>(() => [
+    { id: nextTierId(), name: "General admission", price: "", available: "" },
   ]);
 
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
+  const [bannerUrl, setBannerUrl] = useState<string | null>(null);
+  const [bannerUploading, setBannerUploading] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
+  const [saving, setSaving] = useState<"draft" | "publish" | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -77,7 +81,7 @@ export function SubmitEventForm() {
     const file = e.target.files?.[0] ?? null;
     if (!file) return;
     if (!ALLOWED_BANNER_TYPES.includes(file.type)) {
-      setBannerError("Please choose a JPG or PNG image.");
+      setBannerError("Please choose a JPG, PNG or WebP image.");
       e.target.value = "";
       return;
     }
@@ -89,6 +93,13 @@ export function SubmitEventForm() {
     setBannerError(null);
     // The effect above revokes the previous preview URL when this one replaces it.
     setBannerPreview(URL.createObjectURL(file));
+    setBannerUrl(null);
+    setBannerUploading(true);
+    e.target.value = "";
+    resizeImageToBlob(file, 1600)
+      .then((blob) => uploadImage(blob, "events", userId))
+      .then(setBannerUrl, () => setBannerError("Couldn't upload the banner. Try again."))
+      .finally(() => setBannerUploading(false));
   }
 
   function addTier() {
@@ -109,8 +120,11 @@ export function SubmitEventForm() {
 
   function findProblem(): string | null {
     if (!title.trim()) return "Add an event title.";
-    if (!startDate || !endDate) return "Choose start and end dates.";
-    if (endDate < startDate) return "The end date can't be before the start date.";
+    if (!startDate) return "Choose a start date.";
+    if (endDate && endDate < startDate) return "The end date can't be before the start date.";
+    if (startDate < new Date().toISOString().slice(0, 10) && (endDate || startDate) < new Date().toISOString().slice(0, 10)) {
+      return "Choose a date that hasn't passed.";
+    }
     if (locationMode === "in-person" && !venue.trim()) return "Add a venue.";
     if (locationMode === "virtual" && !isHttpUrl(streamLink.trim())) return "Add a valid streaming link (https://…).";
     if (ticketed) {
@@ -125,13 +139,41 @@ export function SubmitEventForm() {
     return null;
   }
 
-  function handleSubmit() {
-    if (!canSubmit) return;
-    router.push("/dashboard/events");
-  }
-
-  function handleSaveDraft() {
-    router.push("/dashboard/events");
+  async function save(asDraft: boolean) {
+    if (bannerUploading) return;
+    setSaving(asDraft ? "draft" : "publish");
+    setSaveError(null);
+    try {
+      const r = await createEvent(
+        {
+          type: eventType,
+          title,
+          description,
+          startDate,
+          endDate: endDate || startDate,
+          startTime,
+          online: locationMode === "virtual",
+          venue,
+          city,
+          streamLink,
+          tiers: ticketed
+            ? tiers.map((t) => ({ name: t.name.trim(), price: Math.round(Number(t.price)), available: Number(t.available) }))
+            : [],
+          bannerUrl,
+        },
+        asDraft
+      );
+      if (!r.ok) {
+        setSaveError(r.error);
+        return;
+      }
+      router.push("/dashboard/events");
+      router.refresh();
+    } catch {
+      setSaveError("Couldn't save the event. Check your connection.");
+    } finally {
+      setSaving(null);
+    }
   }
 
   return (
@@ -146,9 +188,9 @@ export function SubmitEventForm() {
           <ChevronLeft size={16} />
         </Link>
         <div>
-          <h1 className="font-heading text-xl font-extrabold text-foreground sm:text-2xl">Submit an event</h1>
+          <h1 className="font-heading text-xl font-extrabold text-foreground sm:text-2xl">Host an event</h1>
           <p className="mt-0.5 text-xs font-medium text-foreground-subtle sm:text-sm">
-            Reviewed within 48 hours. Approved events get a Verified badge; ArtSpace-run events are Official.
+            Listed as soon as you publish. Collectors can RSVP or reserve places.
           </p>
         </div>
       </div>
@@ -167,6 +209,12 @@ export function SubmitEventForm() {
             <div className="relative aspect-[16/6] overflow-hidden rounded-2xl border border-border">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={bannerPreview} alt="Event banner preview" className="h-full w-full object-cover" />
+              {bannerUploading && (
+                <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-lg bg-background/85 px-3 py-1.5 text-xs font-semibold text-foreground">
+                  <Loader2 size={13} className="animate-spin" />
+                  Uploading…
+                </span>
+              )}
               <button
                 type="button"
                 onClick={() => bannerInputRef.current?.click()}
@@ -187,7 +235,7 @@ export function SubmitEventForm() {
               <div className="text-center">
                 <p className="text-sm font-bold text-foreground">Upload event banner</p>
                 <p className="mt-0.5 text-xs font-medium text-foreground-subtle">
-                  1600×600px recommended · JPG or PNG
+                  1600×600px recommended · JPG, PNG or WebP · optional
                 </p>
               </div>
             </button>
@@ -233,7 +281,7 @@ export function SubmitEventForm() {
         </Field>
 
         {/* Dates */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Start date">
             <input
               type="date"
@@ -242,12 +290,20 @@ export function SubmitEventForm() {
               className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground outline-none transition focus:border-accent [color-scheme:dark]"
             />
           </Field>
-          <Field label="End date">
+          <Field label="End date (optional)">
             <input
               type="date"
               value={endDate}
               min={startDate}
               onChange={(e) => setEndDate(e.target.value)}
+              className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground outline-none transition focus:border-accent [color-scheme:dark]"
+            />
+          </Field>
+          <Field label="Starts at (optional)">
+            <input
+              type="time"
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
               className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground outline-none transition focus:border-accent [color-scheme:dark]"
             />
           </Field>
@@ -322,7 +378,7 @@ export function SubmitEventForm() {
           <div>
             <p className="font-heading text-sm font-bold text-foreground">This is a ticketed event</p>
             <p className="mt-0.5 text-xs font-medium text-foreground-subtle">
-              Sell tickets directly through ArtSpace, with a live availability count.
+              Set prices and how many places there are. People reserve now; you arrange payment with them.
             </p>
           </div>
           <button
@@ -432,8 +488,8 @@ export function SubmitEventForm() {
               <ShieldCheck size={16} className="text-accent" />
             </span>
             <p className="text-xs leading-relaxed text-foreground-muted">
-              Ticket payments are held until your event date and released after — a 6% platform fee applies to
-              ticketed events.
+              Online payment isn&apos;t switched on yet, so nothing is charged when people reserve. You&apos;ll see how
+              many places are taken, and buyers can message you to pay.
             </p>
           </div>
         )}
@@ -441,30 +497,31 @@ export function SubmitEventForm() {
 
       {/* Sticky footer */}
       <div className="sticky bottom-0 -mx-5 flex flex-col-reverse items-center gap-3 border-t border-border bg-surface px-5 py-4 sm:-mx-8 sm:flex-row sm:justify-between sm:px-8">
-        {problem ? (
+        {saveError || problem ? (
           <span role="status" className="text-xs font-medium text-red-400">
-            {problem}
+            {saveError ?? problem}
           </span>
         ) : (
           <span className="hidden text-xs font-medium text-foreground-subtle sm:inline">
-            You&apos;ll be notified once it&apos;s reviewed.
+            {bannerUploading ? "Uploading the banner…" : "Ready to publish."}
           </span>
         )}
         <div className="flex w-full items-center gap-2.5 sm:w-auto">
           <button
             type="button"
-            onClick={handleSaveDraft}
+            onClick={() => save(true)}
+            disabled={saving !== null || bannerUploading || !title.trim() || !startDate}
             className="flex-1 rounded-xl border border-border px-5 py-3 text-sm font-bold text-foreground transition-colors hover:bg-surface-overlay sm:flex-none"
           >
-            Save draft
+            {saving === "draft" ? "Saving…" : "Save draft"}
           </button>
           <button
             type="button"
-            onClick={handleSubmit}
-            disabled={!canSubmit}
+            onClick={() => save(false)}
+            disabled={!canSubmit || saving !== null || bannerUploading}
             className="flex-1 rounded-xl bg-accent px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
           >
-            Submit for review
+            {saving === "publish" ? "Publishing…" : "Publish event"}
           </button>
         </div>
       </div>
