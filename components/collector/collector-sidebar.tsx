@@ -12,6 +12,7 @@ import {
   Palette,
   ShoppingBag,
   Sparkles,
+  UserRound,
 } from "lucide-react";
 import { cn, initialsFromName } from "@/lib/utils";
 import { useCollectorMessagesStore } from "@/store/collector-messages.store";
@@ -29,6 +30,7 @@ export const collectorNavItems = [
   { label: "Saved", href: "/collector/saved", icon: Bookmark },
   { label: "My Collection", href: "/collector/collection", icon: LayoutGrid },
   { label: "My Commissions", href: "/collector/commissions", icon: Palette },
+  { label: "My Profile", href: "/collector/profile", icon: UserRound },
 ];
 
 export function CollectorSidebar() {
@@ -84,7 +86,10 @@ export function CollectorSidebar() {
 
       {/* Profile */}
       <div className="p-3">
-        <div className="flex items-center gap-3 rounded-2xl bg-surface-raised p-3">
+        <Link
+          href="/collector/profile"
+          className="flex items-center gap-3 rounded-2xl bg-surface-raised p-3 transition-colors hover:bg-surface-overlay"
+        >
           <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-surface-overlay font-heading text-xs font-extrabold text-gold">
             {initialsFromName(collectorName)}
           </span>
@@ -94,7 +99,7 @@ export function CollectorSidebar() {
               Collector · {collection.length} {collection.length === 1 ? "work" : "works"}
             </p>
           </div>
-        </div>
+        </Link>
       </div>
 
       {/* Log out */}

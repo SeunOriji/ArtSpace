@@ -1,0 +1,72 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { auth } from "@clerk/nextjs/server";
+import { Pencil } from "lucide-react";
+import { Navbar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
+import { getPostsByAuthor, getProfileByUsername } from "@/lib/profiles";
+import { ProfileHeader } from "@/components/profile/profile-header";
+import { EmptyPosts, PostCard } from "@/components/profile/post-card";
+import { ShareButton } from "@/components/share-button";
+
+type Props = { params: Promise<{ username: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const profile = await getProfileByUsername((await params).username);
+  if (!profile) return { title: "Profile not found" };
+  const name = profile.displayName || `@${profile.username}`;
+  return {
+    title: `${name} (@${profile.username})`,
+    description: profile.bio || `${name}'s profile on ArtSpace.`,
+  };
+}
+
+/** Anyone's public profile and posts. Visible without signing in. */
+export default async function PublicProfilePage({ params }: Props) {
+  const { username } = await params;
+  const profile = await getProfileByUsername(username);
+  if (!profile) notFound();
+  const [posts, { userId }] = await Promise.all([getPostsByAuthor(profile.userId), auth()]);
+  const isOwner = userId === profile.userId;
+  const ownPage = profile.role === "collector" ? "/collector/profile" : "/dashboard/portfolio";
+
+  const buttonClass =
+    "inline-flex items-center gap-2 rounded-xl border border-border px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-raised";
+
+  return (
+    <>
+      <Navbar />
+      <main className="mx-auto max-w-[760px] px-4 py-10 sm:px-6 lg:py-14">
+        <ProfileHeader
+          profile={profile}
+          postCount={posts.length}
+          actions={
+            <>
+              {isOwner && (
+                <Link href={ownPage} className={buttonClass}>
+                  <Pencil size={15} className="text-gold" />
+                  Edit your profile
+                </Link>
+              )}
+              <ShareButton
+                title={`${profile.displayName || profile.username} on ArtSpace`}
+                path={`/u/${profile.username}`}
+                className={buttonClass}
+              />
+            </>
+          }
+        />
+        <h2 className="mb-3 mt-8 font-heading text-lg font-bold text-foreground">Posts</h2>
+        <div className="space-y-4">
+          {posts.length === 0 ? (
+            <EmptyPosts own={isOwner} />
+          ) : (
+            posts.map((post) => <PostCard key={post.id} post={post} author={profile} canDelete={isOwner} />)
+          )}
+        </div>
+      </main>
+      <Footer />
+    </>
+  );
+}

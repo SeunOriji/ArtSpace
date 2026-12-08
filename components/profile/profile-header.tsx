@@ -1,0 +1,53 @@
+import type { ReactNode } from "react";
+import { initialsFromName } from "@/lib/utils";
+import type { Profile } from "@/lib/profiles";
+import { joinedOn } from "./format";
+
+const roleLabel = { artist: "Artist", collector: "Collector", admin: "ArtSpace team" } as const;
+
+/** Name, username and bio at the top of a profile, on the owner's page and the public one. */
+export function ProfileHeader({
+  profile,
+  postCount,
+  actions,
+}: {
+  profile: Profile;
+  postCount: number;
+  actions?: ReactNode;
+}) {
+  const name = profile.displayName || profile.username;
+  return (
+    <section className="relative overflow-hidden rounded-3xl border border-border bg-surface">
+      {/* A warm band across the top: the profile's one decorative element. */}
+      <div aria-hidden className="h-24 bg-[radial-gradient(120%_140%_at_0%_0%,rgba(204,107,69,0.35),transparent_60%),radial-gradient(90%_120%_at_100%_0%,rgba(221,169,74,0.22),transparent_55%)] sm:h-28" />
+      <div className="px-5 pb-6 sm:px-8 sm:pb-8">
+        <div className="-mt-11 flex flex-wrap items-end justify-between gap-4">
+          <span className="flex h-[88px] w-[88px] items-center justify-center rounded-2xl border-4 border-surface bg-gradient-to-br from-accent to-gold font-heading text-3xl font-extrabold text-background">
+            {initialsFromName(name)}
+          </span>
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        </div>
+
+        <h1 className="mt-4 font-heading text-2xl font-extrabold text-foreground sm:text-3xl">{name}</h1>
+        <p className="mt-1 text-sm font-semibold text-gold">@{profile.username}</p>
+
+        {profile.bio && (
+          <p className="mt-4 max-w-2xl whitespace-pre-line text-[15px] leading-relaxed text-foreground-muted">
+            {profile.bio}
+          </p>
+        )}
+
+        <dl className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          <div className="flex gap-1.5">
+            <dt className="text-foreground-subtle">{roleLabel[profile.role]} since</dt>
+            <dd className="font-semibold text-foreground">{joinedOn(profile.createdAt)}</dd>
+          </div>
+          <div className="flex gap-1.5">
+            <dd className="font-semibold text-foreground">{postCount}</dd>
+            <dt className="text-foreground-subtle">{postCount === 1 ? "post" : "posts"}</dt>
+          </div>
+        </dl>
+      </div>
+    </section>
+  );
+}
