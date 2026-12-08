@@ -29,6 +29,8 @@ export interface Work {
   limited?: { sold: number; total: number };
   likes?: number;
   comments?: WorkComment[];
+  /** Comments stored on the server, for real works. */
+  commentCount?: number;
   image?: string;
   imageLarge?: string;
   /** The signed-in artist's own saved work: shows Edit and Delete, and links to its page. */
@@ -71,7 +73,7 @@ export function WorkCard({ work }: { work: Work }) {
   }
 
   const likeCount = (work.likes ?? 0) + (liked ? 1 : 0);
-  const commentCount = (work.comments?.length ?? 0) + storedCommentCount;
+  const commentCount = work.commentCount ?? (work.comments?.length ?? 0) + storedCommentCount;
 
   // Read at click time (not during render) so server and client markup can't differ.
   const shareUrl = () => `${window.location.origin}${work.own ? `/works/${work.id}` : "/dashboard/portfolio"}`;

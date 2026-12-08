@@ -35,7 +35,9 @@ function toWork(w: ArtworkRecord): Work {
     status,
     price: w.forSale && w.price ? w.price : undefined,
     limited: w.editionSize ? { sold: w.editionsSold, total: w.editionSize } : undefined,
-    likes: 0,
+    // The card adds the viewer's own like back on from the store.
+    likes: w.likeCount - (w.likedByViewer ? 1 : 0),
+    commentCount: w.commentCount,
     image: w.imageUrl,
     imageLarge: w.imageUrl,
     own: true,

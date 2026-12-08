@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { useEffect, useState } from "react";
+import { useAuth } from "@clerk/nextjs";
 import { useNotificationsStore } from "@/store/notifications.store";
 import { useCommissionsStore } from "@/store/commissions.store";
 import { useCollectorCommissionsStore } from "@/store/collector-commissions.store";
@@ -38,8 +39,18 @@ function useRehydratePersistedStores() {
   }, []);
 }
 
+// Likes and saves on real works live in the database: load them for whoever is signed in.
+function useSyncInteractions() {
+  const { isLoaded, userId } = useAuth();
+  useEffect(() => {
+    if (!isLoaded || !userId) return;
+    void useInteractionsStore.getState().syncFromServer().catch(() => {});
+  }, [isLoaded, userId]);
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   useRehydratePersistedStores();
+  useSyncInteractions();
 
   const [queryClient] = useState(
     () =>

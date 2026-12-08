@@ -9,6 +9,7 @@ import { Footer } from "@/components/layout/footer";
 import { ShareButton } from "@/components/share-button";
 import { Avatar } from "@/components/profile/avatar";
 import { AddToCartButton } from "@/components/works/add-to-cart-button";
+import { WorkActions } from "@/components/works/work-actions";
 import { editionLabel, getArtwork, MEDIUMS } from "@/lib/artworks-db";
 import { getProfileById } from "@/lib/profiles";
 import { toListing } from "@/lib/listings";
@@ -121,6 +122,17 @@ export default async function WorkPage({ params }: Props) {
                 </div>
               ))}
             </dl>
+
+            {work.status !== "draft" && (
+              <WorkActions
+                workId={work.id}
+                workTitle={work.title}
+                likeCount={work.likeCount}
+                likedByViewer={work.likedByViewer}
+                commentCount={work.commentCount}
+                signedIn={!!userId}
+              />
+            )}
 
             <div className="flex flex-wrap gap-2">
               {isOwner && work.status !== "sold" && (
