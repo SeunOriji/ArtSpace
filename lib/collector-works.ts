@@ -46,7 +46,7 @@ export const collectorWorks: CollectorWork[] = [
   { id: "co", title: "Coastline Ochre", artist: "Femi Ojo", medium: "photography", mediumLabel: "Photography", price: 120_000, tag: "New", tagTone: "accent", city: "Accra", country: "Ghana", edition: "Edition 1 of 10", isNew: true, trending: 3, ...img(17) },
 ];
 
-export const SHIPPING_PER_ITEM = 12_000;
+export { SHIPPING_PER_ITEM } from "@/lib/pricing";
 
 export function collectorWorkToCartItem(w: CollectorWork): CartItem {
   return {

@@ -13,7 +13,8 @@ export interface CartItem {
   edition: string;
 }
 
-export const DEFAULT_DELIVERY_ADDRESS = "14 Bourdillon Rd, Ikoyi, Lagos";
+/** No address until the collector adds one at checkout. */
+export const DEFAULT_DELIVERY_ADDRESS = "";
 
 interface CartState {
   items: CartItem[];
@@ -43,6 +44,6 @@ export const useCartStore = create<CartState>()(
       clear: () => set({ items: [] }),
       reset: () => set({ items: [], deliveryAddress: DEFAULT_DELIVERY_ADDRESS }),
     }),
-    { name: "artspace-cart-v2", skipHydration: true }
+    { name: "artspace-cart-v3", skipHydration: true }
   )
 );

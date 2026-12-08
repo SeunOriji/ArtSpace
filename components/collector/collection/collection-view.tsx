@@ -7,7 +7,6 @@ import { BadgeCheck, Check, LayoutGrid, ShieldCheck } from "lucide-react";
 import { CollectorPageHeader } from "@/components/collector/collector-page-header";
 import { CertificateDialog } from "@/components/collector/collection/certificate-dialog";
 import { useCollection, type CollectionPiece } from "@/hooks/use-collection";
-import { useHasMounted } from "@/hooks/use-has-mounted";
 import { cn, formatNaira, formatNairaShort } from "@/lib/utils";
 import { useOrdersStore, type OrderStatus } from "@/store/orders.store";
 
@@ -15,13 +14,14 @@ const monthYear = new Intl.DateTimeFormat("en-NG", { month: "long", year: "numer
 const shortDate = new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "short" });
 
 const deliverySteps: { status: OrderStatus; label: string }[] = [
-  { status: "in-escrow", label: "Paid" },
+  { status: "awaiting-payment", label: "Ordered" },
+  { status: "paid", label: "Paid" },
   { status: "shipped", label: "Shipped" },
   { status: "delivered", label: "Delivered" },
 ];
 
 export function CollectionView() {
-  const hasMounted = useHasMounted();
+  const loaded = useOrdersStore((s) => s.loaded);
   const pieces = useCollection();
   const [certificateFor, setCertificateFor] = useState<CollectionPiece | null>(null);
 
@@ -32,7 +32,7 @@ export function CollectionView() {
     () => ({
       works: pieces.length,
       artists: new Set(pieces.map((p) => p.artist)).size,
-      paid: pieces.reduce((sum, p) => sum + p.price, 0),
+      paid: pieces.filter((p) => p.status !== "awaiting-payment").reduce((sum, p) => sum + p.price, 0),
     }),
     [pieces]
   );
@@ -56,7 +56,9 @@ export function CollectionView() {
         }
       />
 
-      {!hasMounted ? null : pieces.length === 0 ? (
+      {!loaded ? (
+        <p className="py-16 text-center text-sm text-foreground-subtle">Loading your collection…</p>
+      ) : pieces.length === 0 ? (
         <EmptyCollection />
       ) : (
         <>
@@ -157,7 +159,18 @@ function FramedWork({ piece, onShowCertificate }: { piece: CollectionPiece; onSh
 
 function DeliveryRow({ piece }: { piece: CollectionPiece }) {
   const confirmDelivery = useOrdersStore((s) => s.confirmDelivery);
+  const cancel = useOrdersStore((s) => s.cancel);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const currentStep = deliverySteps.findIndex((s) => s.status === piece.status);
+  const firstName = piece.artist.split(" ")[0];
+
+  async function run(task: () => Promise<string | null>) {
+    setBusy(true);
+    setError(null);
+    setError(await task());
+    setBusy(false);
+  }
 
   return (
     <li className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 xl:flex-row xl:items-center xl:gap-5">
@@ -168,11 +181,14 @@ function DeliveryRow({ piece }: { piece: CollectionPiece }) {
         <div className="min-w-0">
           <p className="truncate font-heading text-[15px] font-bold text-foreground">{piece.title}</p>
           <p className="truncate text-xs text-foreground-subtle">
-            {piece.artist}, ordered {shortDate.format(new Date(piece.acquiredAt))}
+            {piece.artist}, order {piece.orderNumber}, {shortDate.format(new Date(piece.acquiredAt))}
           </p>
           <p className="mt-1 text-xs text-foreground-muted">
-            {formatNaira(piece.price)} held in escrow until you confirm it arrived.
+            {piece.status === "awaiting-payment"
+              ? `${formatNaira(piece.price)}. Pay ${firstName} as you agree in Messages; they confirm it here.`
+              : `${formatNaira(piece.price)}. Confirm it here once it arrives.`}
           </p>
+          {error && <p role="alert" className="mt-1 text-xs text-red-400">{error}</p>}
         </div>
       </div>
 
@@ -207,13 +223,31 @@ function DeliveryRow({ piece }: { piece: CollectionPiece }) {
       {piece.status === "shipped" ? (
         <button
           type="button"
-          onClick={() => confirmDelivery(piece.orderId)}
-          className="flex-shrink-0 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover"
+          disabled={busy}
+          onClick={() => run(() => confirmDelivery(piece.orderId))}
+          className="flex-shrink-0 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
         >
           Confirm delivery
         </button>
+      ) : piece.status === "awaiting-payment" ? (
+        <div className="flex flex-shrink-0 items-center gap-3">
+          <Link
+            href={`/collector/messages?with=${encodeURIComponent(piece.artistUsername)}`}
+            className="text-sm font-bold text-accent hover:text-accent-hover"
+          >
+            Message {firstName}
+          </Link>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(() => cancel(piece.orderId))}
+            className="text-sm font-bold text-foreground-muted transition-colors hover:text-foreground"
+          >
+            Cancel order
+          </button>
+        </div>
       ) : (
-        <p className="flex-shrink-0 text-xs font-semibold text-foreground-subtle">Waiting for the artist to ship</p>
+        <p className="flex-shrink-0 text-xs font-semibold text-foreground-subtle">Waiting for {firstName} to ship</p>
       )}
     </li>
   );

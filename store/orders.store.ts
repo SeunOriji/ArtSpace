@@ -1,72 +1,62 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
-import { collectorWorks, collectorWorkToCartItem, SHIPPING_PER_ITEM } from "@/lib/collector-works";
-import type { CartItem } from "./cart.store";
+import {
+  cancelOrder,
+  confirmDelivery as confirmDeliveryOnServer,
+  confirmPayment,
+  getMyOrders,
+  markShipped,
+  type OrderRecord,
+} from "@/app/actions/orders";
 
-export interface Order {
-  id: string;
-  items: CartItem[];
-  subtotal: number;
-  discount: number;
-  shipping: number;
-  total: number;
-  placedAt: string;
-  status: OrderStatus;
-}
+export type { OrderRecord };
 
-/** in-escrow: paid, waiting to ship · shipped: on its way · delivered: buyer confirmed, payment released. */
-export type OrderStatus = "in-escrow" | "shipped" | "delivered";
+/**
+ * awaiting-payment: placed, the artist hasn't confirmed payment yet · paid: confirmed, waiting to ship ·
+ * shipped: on its way · delivered: the buyer confirmed it arrived · cancelled.
+ */
+export type OrderStatus = "awaiting-payment" | "paid" | "shipped" | "delivered" | "cancelled";
+
+export const toStatus = (s: OrderRecord["status"]): OrderStatus => s.replace("_", "-") as OrderStatus;
 
 interface OrdersState {
-  orders: Order[];
-  placeOrder: (order: Omit<Order, "id" | "placedAt" | "status">) => Order;
-  confirmDelivery: (orderId: string) => void;
+  /** Orders the signed-in person placed. */
+  orders: OrderRecord[];
+  /** Orders for the signed-in artist's works. */
+  sales: OrderRecord[];
+  loaded: boolean;
+  load: () => Promise<void>;
+  /** Each resolves to an error to show, or null. */
+  confirmDelivery: (orderId: string) => Promise<string | null>;
+  confirmPayment: (orderId: string) => Promise<string | null>;
+  markShipped: (orderId: string) => Promise<string | null>;
+  cancel: (orderId: string) => Promise<string | null>;
   clear: () => void;
 }
 
-function seedOrder(id: string, workIds: string[], placedAt: string, status: OrderStatus): Order {
-  const items = workIds.map((wid) => {
-    const work = collectorWorks.find((w) => w.id === wid);
-    if (!work) throw new Error(`Unknown seed work: ${wid}`);
-    return collectorWorkToCartItem(work);
-  });
-  const subtotal = items.reduce((sum, i) => sum + i.price, 0);
-  const shipping = items.length * SHIPPING_PER_ITEM;
-  return { id, items, subtotal, discount: 0, shipping, total: subtotal + shipping, placedAt, status };
-}
+export const useOrdersStore = create<OrdersState>()((set, get) => {
+  async function run(task: () => Promise<{ ok: true } | { ok: false; error: string }>) {
+    try {
+      const result = await task();
+      if (!result.ok) return result.error;
+      await get().load();
+      return null;
+    } catch {
+      return "Something went wrong. Check your connection.";
+    }
+  }
 
-/** Earlier purchases, so a new demo collector starts with a collection to look at. */
-const seedOrders: Order[] = [
-  seedOrder("ASP-3MX9A", ["cf"], "2026-07-01T10:20:00.000Z", "shipped"),
-  seedOrder("ASP-7K2QD", ["rt"], "2026-05-14T15:05:00.000Z", "delivered"),
-  seedOrder("ASP-1PZ4R", ["ld", "bw"], "2026-03-02T09:40:00.000Z", "delivered"),
-  seedOrder("ASP-9QW2E", ["rm"], "2026-01-20T18:12:00.000Z", "delivered"),
-];
-
-function orderNumber() {
-  return `ASP-${Date.now().toString(36).slice(-5).toUpperCase()}`;
-}
-
-export const useOrdersStore = create<OrdersState>()(
-  persist(
-    (set) => ({
-      orders: seedOrders,
-      placeOrder: (input) => {
-        const order: Order = {
-          ...input,
-          id: orderNumber(),
-          placedAt: new Date().toISOString(),
-          status: "in-escrow",
-        };
-        set((s) => ({ orders: [order, ...s.orders] }));
-        return order;
-      },
-      confirmDelivery: (orderId) =>
-        set((s) => ({
-          orders: s.orders.map((o) => (o.id === orderId && o.status === "shipped" ? { ...o, status: "delivered" } : o)),
-        })),
-      clear: () => set({ orders: [] }),
-    }),
-    { name: "artspace-orders", skipHydration: true }
-  )
-);
+  return {
+    orders: [],
+    sales: [],
+    loaded: false,
+    load: async () => {
+      const { asBuyer, asArtist } = await getMyOrders();
+      set({ orders: asBuyer, sales: asArtist, loaded: true });
+    },
+    confirmDelivery: (id) => run(() => confirmDeliveryOnServer(id)),
+    confirmPayment: (id) => run(() => confirmPayment(id)),
+    markShipped: (id) => run(() => markShipped(id)),
+    cancel: (id) => run(() => cancelOrder(id)),
+    clear: () => set({ orders: [], sales: [], loaded: false }),
+  };
+});
