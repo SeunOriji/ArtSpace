@@ -7,7 +7,10 @@ import { ArtworkThumbnail } from "@/components/artwork-lightbox";
 import {
   BadgeCheck,
   Camera,
+  Check,
   Clapperboard,
+  Copy,
+  Flag,
   Heart,
   MessageCircle,
   MoreHorizontal,
@@ -16,6 +19,13 @@ import {
 } from "lucide-react";
 import { cn, formatNairaShort, formatNumber } from "@/lib/utils";
 import { ShareButton } from "@/components/share-button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { artworks } from "@/lib/artworks";
 import { useInteractionsStore, type WorkComment } from "@/store/interactions.store";
 import { WorkCommentsModal } from "@/components/dashboard/portfolio/work-comments-modal";
@@ -143,6 +153,53 @@ function kindLabel(post: FeedPost) {
   return null;
 }
 
+function PostOptions({ post }: { post: FeedPost }) {
+  const reported = useInteractionsStore((s) => s.reportedWorkIds[post.id] ?? false);
+  const reportWork = useInteractionsStore((s) => s.reportWork);
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopyLink() {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/dashboard/feed`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard unavailable; the Share button below the post still works.
+    }
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label="More options"
+          className="flex-shrink-0 text-foreground-subtle transition-colors hover:text-foreground"
+        >
+          <MoreHorizontal size={18} />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={handleCopyLink}>
+          {copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+          {copied ? "Link copied" : "Copy link"}
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href={`/dashboard/messages?with=${encodeURIComponent(post.author)}`}>
+            <MessageCircle size={14} />
+            Message {post.author.split(" ")[0]}
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem disabled={reported} destructive onClick={() => reportWork(post.id)}>
+          <Flag size={14} />
+          {reported ? "Reported — thanks" : "Report post"}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function PostCard({ post }: { post: FeedPost }) {
   const liked = useInteractionsStore((s) => s.likedWorkIds[post.id] ?? false);
   const toggleLike = useInteractionsStore((s) => s.toggleLike);
@@ -166,13 +223,7 @@ function PostCard({ post }: { post: FeedPost }) {
           </div>
           <p className="text-xs font-medium text-foreground-subtle">{meta}</p>
         </div>
-        <button
-          type="button"
-          aria-label="More options"
-          className="flex-shrink-0 text-foreground-subtle transition-colors hover:text-foreground"
-        >
-          <MoreHorizontal size={18} />
-        </button>
+        <PostOptions post={post} />
       </div>
 
       <p className="mt-3.5 text-sm leading-relaxed text-foreground-muted">{post.caption}</p>
