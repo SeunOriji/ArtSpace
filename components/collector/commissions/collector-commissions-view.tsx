@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Palette, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import { Check, Info, Palette } from "lucide-react";
 import { CollectorPageHeader } from "@/components/collector/collector-page-header";
-import { useHasMounted } from "@/hooks/use-has-mounted";
 import { cn, formatNaira } from "@/lib/utils";
 import {
   useCollectorCommissionsStore,
@@ -11,9 +11,8 @@ import {
 } from "@/store/collector-commissions.store";
 
 export function CollectorCommissionsView() {
-  const hasMounted = useHasMounted();
-  const all = useCollectorCommissionsStore((s) => s.commissions);
-  const commissions = hasMounted ? all : [];
+  const loaded = useCollectorCommissionsStore((s) => s.loaded);
+  const commissions = useCollectorCommissionsStore((s) => s.commissions);
 
   const quotes = commissions.filter((c) => c.status === "quote-received");
   const active = commissions.filter((c) => c.status === "active");
@@ -25,7 +24,7 @@ export function CollectorCommissionsView() {
     <div className="mx-auto max-w-[980px] px-4 py-6 pb-28 sm:px-6 lg:px-8 lg:py-8 lg:pb-10">
       <CollectorPageHeader
         title="My Commissions"
-        description="Work you've asked artists to make for you. Payments stay in escrow until you approve each stage."
+        description="Work you've asked artists to make for you, from their quote to the finished piece."
         actions={
           <Link
             href="/collector/messages"
@@ -36,7 +35,9 @@ export function CollectorCommissionsView() {
         }
       />
 
-      {!hasMounted ? null : !hasAny ? (
+      {!loaded ? (
+        <p className="py-16 text-center text-sm text-foreground-subtle">Loading your commissions…</p>
+      ) : !hasAny ? (
         <EmptyCommissions />
       ) : (
         <div className="flex flex-col gap-10">
@@ -120,9 +121,31 @@ function CommissionHeading({ commission, aside }: { commission: CollectorCommiss
   );
 }
 
+/** Runs a store action, tracking whether it's busy and any error to show. */
+function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function run(task: () => Promise<string | null>) {
+    setBusy(true);
+    setError(null);
+    setError(await task());
+    setBusy(false);
+  }
+  return { busy, error, run };
+}
+
+function ActionError({ error }: { error: string | null }) {
+  return error ? (
+    <p role="alert" className="mt-3 text-xs text-red-400">
+      {error}
+    </p>
+  ) : null;
+}
+
 function QuoteCard({ commission }: { commission: CollectorCommission }) {
   const acceptQuote = useCollectorCommissionsStore((s) => s.acceptQuote);
   const declineQuote = useCollectorCommissionsStore((s) => s.declineQuote);
+  const { busy, error, run } = useAction();
   const quote = commission.quote;
   if (!quote) return null;
   const deposit = Math.round((quote.total * quote.depositPercent) / 100);
@@ -136,7 +159,7 @@ function QuoteCard({ commission }: { commission: CollectorCommission }) {
       <p className="mt-4 text-sm leading-relaxed text-foreground-muted">{quote.note}</p>
 
       <dl className="mt-4 grid grid-cols-2 gap-4 rounded-xl border border-border-subtle bg-background p-4 text-sm sm:grid-cols-4">
-        <QuoteFact label="Deposit now" value={`${formatNaira(deposit)} (${quote.depositPercent}%)`} />
+        <QuoteFact label="Deposit" value={`${formatNaira(deposit)} (${quote.depositPercent}%)`} />
         <QuoteFact label="Due on approval" value={formatNaira(quote.total - deposit)} />
         <QuoteFact label="Delivery by" value={quote.deliveryLabel} />
         <QuoteFact label="Revisions" value={`${quote.revisionsIncluded} included`} />
@@ -144,26 +167,29 @@ function QuoteCard({ commission }: { commission: CollectorCommission }) {
 
       <div className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="flex items-center gap-2 text-xs text-foreground-subtle">
-          <ShieldCheck size={14} className="flex-shrink-0 text-gold" />
-          Your deposit is held in escrow, not paid to the artist yet.
+          <Info size={14} className="flex-shrink-0 text-gold" />
+          Online payment isn&apos;t switched on yet. Agree how to pay with the artist in Messages.
         </p>
         <div className="flex gap-2.5">
           <button
             type="button"
-            onClick={() => declineQuote(commission.id)}
+            disabled={busy}
+            onClick={() => run(() => declineQuote(commission.id))}
             className="flex-1 rounded-xl border border-border px-4 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-surface-raised sm:flex-none"
           >
             Decline
           </button>
           <button
             type="button"
-            onClick={() => acceptQuote(commission.id)}
-            className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover sm:flex-none"
+            disabled={busy}
+            onClick={() => run(() => acceptQuote(commission.id))}
+            className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover disabled:opacity-60 sm:flex-none"
           >
-            Accept and pay {formatNaira(deposit)}
+            Accept quote
           </button>
         </div>
       </div>
+      <ActionError error={error} />
     </article>
   );
 }
@@ -179,6 +205,7 @@ function QuoteFact({ label, value }: { label: string; value: string }) {
 
 function ActiveCard({ commission }: { commission: CollectorCommission }) {
   const approveStage = useCollectorCommissionsStore((s) => s.approveStage);
+  const { busy, error, run } = useAction();
   const stages = commission.stages ?? [];
   const current = stages.find((s) => s.status === "current");
   const firstName = commission.artist.split(" ")[0];
@@ -246,8 +273,9 @@ function ActiveCard({ commission }: { commission: CollectorCommission }) {
             <p className="text-xs text-foreground-muted">{firstName} is waiting on you.</p>
             <button
               type="button"
-              onClick={() => approveStage(commission.id)}
-              className="rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover"
+              disabled={busy}
+              onClick={() => run(() => approveStage(commission.id))}
+              className="rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
             >
               {current.collectorAction}
             </button>
@@ -256,7 +284,7 @@ function ActiveCard({ commission }: { commission: CollectorCommission }) {
           <>
             <p className="text-xs text-foreground-muted">Nothing needed from you right now. {firstName} will post the next update.</p>
             <Link
-              href={`/collector/messages?with=${encodeURIComponent(commission.artist)}`}
+              href={`/collector/messages?with=${encodeURIComponent(commission.artistUsername)}`}
               className="text-sm font-bold text-accent hover:text-accent-hover"
             >
               Message {firstName}
@@ -264,12 +292,14 @@ function ActiveCard({ commission }: { commission: CollectorCommission }) {
           </>
         )}
       </div>
+      <ActionError error={error} />
     </article>
   );
 }
 
 function RequestCard({ commission }: { commission: CollectorCommission }) {
   const withdrawRequest = useCollectorCommissionsStore((s) => s.withdrawRequest);
+  const { busy, error, run } = useAction();
 
   return (
     <article className="rounded-2xl border border-dashed border-border bg-surface p-5">
@@ -279,12 +309,14 @@ function RequestCard({ commission }: { commission: CollectorCommission }) {
         <p className="text-xs text-foreground-subtle">Your budget: {commission.budgetLabel}</p>
         <button
           type="button"
-          onClick={() => withdrawRequest(commission.id)}
+          disabled={busy}
+          onClick={() => run(() => withdrawRequest(commission.id))}
           className="text-sm font-bold text-foreground-muted transition-colors hover:text-foreground"
         >
           Withdraw request
         </button>
       </div>
+      <ActionError error={error} />
     </article>
   );
 }
@@ -297,13 +329,14 @@ function EmptyCommissions() {
       </span>
       <p className="mt-4 font-heading text-lg font-extrabold text-foreground">No commissions yet</p>
       <p className="mt-1.5 max-w-sm text-sm text-foreground-muted">
-        Ask an artist to make something just for you. You&apos;ll see their quote here and pay in stages.
+        Ask an artist to make something just for you: open their profile from any of their works and choose Request a commission.
+        Their quote shows up here.
       </p>
       <Link
-        href="/collector/messages"
+        href="/collector/marketplace"
         className="mt-5 rounded-xl bg-accent px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover"
       >
-        Message an artist
+        Browse the marketplace
       </Link>
     </div>
   );

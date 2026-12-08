@@ -2,6 +2,7 @@
 
 import { useClerk } from "@clerk/nextjs";
 import { useCartStore } from "@/store/cart.store";
+import { useCommissionsStore } from "@/store/commissions.store";
 import { useCollectorCommissionsStore } from "@/store/collector-commissions.store";
 import { useEventBookingsStore } from "@/store/event-bookings.store";
 import { useInteractionsStore } from "@/store/interactions.store";
@@ -20,6 +21,7 @@ export function useSignOut() {
     useCartStore.getState().reset();
     useOrdersStore.getState().clear();
     useCollectorCommissionsStore.getState().clear();
+    useCommissionsStore.getState().reset();
     useInteractionsStore.getState().reset();
     useMessagesStore.getState().reset();
     useEventBookingsStore.getState().clear();

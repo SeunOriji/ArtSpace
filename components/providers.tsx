@@ -25,7 +25,6 @@ function useRehydratePersistedStores() {
   useEffect(() => {
     useNotificationsStore.persist.rehydrate();
     useCommissionsStore.persist.rehydrate();
-    useCollectorCommissionsStore.persist.rehydrate();
     useInteractionsStore.persist.rehydrate();
     useCartStore.persist.rehydrate();
     useOrdersStore.persist.rehydrate();
@@ -36,17 +35,22 @@ function useRehydratePersistedStores() {
   }, []);
 }
 
-// Likes, saves and messages live in the database: load them for whoever is signed in,
+// Likes, saves, messages and commissions live in the database: load them for whoever is signed in,
 // and check the inbox every half minute so the unread badge stays current.
 function useSyncInteractions() {
   const { isLoaded, userId } = useAuth();
   useEffect(() => {
     if (!isLoaded) return;
     useMessagesStore.getState().reset();
+    useCommissionsStore.getState().reset();
+    useCollectorCommissionsStore.getState().clear();
     if (!userId) return;
     void useInteractionsStore.getState().syncFromServer().catch(() => {});
     const refreshInbox = () => {
-      if (document.visibilityState === "visible") void useMessagesStore.getState().refresh().catch(() => {});
+      if (document.visibilityState !== "visible") return;
+      void useMessagesStore.getState().refresh().catch(() => {});
+      void useCommissionsStore.getState().load().catch(() => {});
+      void useCollectorCommissionsStore.getState().load().catch(() => {});
     };
     refreshInbox();
     const timer = window.setInterval(refreshInbox, 30_000);

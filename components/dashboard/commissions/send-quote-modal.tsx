@@ -52,7 +52,9 @@ export function SendQuoteModal({
 }) {
   const sendQuote = useCommissionsStore((s) => s.sendQuote);
   const saveQuoteDraft = useCommissionsStore((s) => s.saveQuoteDraft);
-  const draft = useCommissionsStore((s) => s.quoteDrafts[request.id]);
+  // Start from an unsent draft, or the quote already sent when changing it.
+  const savedDraft = useCommissionsStore((s) => s.quoteDrafts[request.id]);
+  const draft = savedDraft ?? request.quote;
   const defaultDepositPercent = useCommissionsStore((s) => s.settings.depositPercent);
   const firstName = request.clientName.split(" ")[0];
 
@@ -112,8 +114,11 @@ export function SendQuoteModal({
     setMilestones((list) => list.filter((m) => m.id !== id));
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  const [sending, setSending] = useState(false);
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!deliveryDate) return setError("Pick a delivery date.");
     if (totalPrice <= 0) return setError("Enter a total price above ₦0.");
     const milestoneSum = milestones.reduce((sum, m) => sum + m.amount, 0);
     if (milestoneSum !== totalPrice) {
@@ -122,7 +127,10 @@ export function SendQuoteModal({
       );
     }
     setError(null);
-    sendQuote(request.id, currentQuote());
+    setSending(true);
+    const problem = await sendQuote(request.id, currentQuote());
+    setSending(false);
+    if (problem) return setError(problem);
     onOpenChange(false);
   }
 
@@ -335,7 +343,7 @@ export function SendQuoteModal({
               <div className="flex items-start gap-2.5 rounded-2xl border border-border bg-background p-4">
                 <ShieldCheck size={16} className="mt-0.5 flex-shrink-0 text-accent" />
                 <p className="text-xs leading-relaxed text-foreground-muted">
-                  Funds are held in escrow and released to you as each milestone is approved.
+                  Online payment isn&apos;t switched on yet, so agree how the buyer pays in Messages.
                 </p>
               </div>
 
@@ -376,9 +384,10 @@ export function SendQuoteModal({
               </DialogClose>
               <button
                 type="submit"
-                className="rounded-xl bg-accent px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-accent-hover"
+                disabled={sending}
+                className="rounded-xl bg-accent px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
               >
-                Send quote to {firstName}
+                {sending ? "Sending…" : `Send quote to ${firstName}`}
               </button>
             </div>
           </DialogFooter>

@@ -201,6 +201,7 @@ function AvailabilitySection() {
   const hasMounted = useHasMounted();
   const settings = useCommissionsStore((s) => s.settings);
   const updateSettings = useCommissionsStore((s) => s.updateSettings);
+  const loaded = useCommissionsStore((s) => s.loaded);
   const isOpen = hasMounted && settings.isOpen;
 
   return (
@@ -211,7 +212,8 @@ function AvailabilitySection() {
             type="button"
             role="switch"
             aria-checked={isOpen}
-            onClick={() => updateSettings({ ...settings, isOpen: !settings.isOpen })}
+            disabled={!loaded}
+            onClick={() => void updateSettings({ ...settings, isOpen: !settings.isOpen })}
             className={cn(
               "relative h-[26px] w-[46px] flex-shrink-0 rounded-full transition-colors",
               isOpen ? "bg-accent" : "bg-surface-overlay"

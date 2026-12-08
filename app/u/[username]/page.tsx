@@ -9,6 +9,8 @@ import { getPostsByAuthor, getProfileById, getProfileByUsername } from "@/lib/pr
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { EmptyPosts, PostCard } from "@/components/profile/post-card";
 import { ShareButton } from "@/components/share-button";
+import { RequestCommissionButton } from "@/components/profile/request-commission-button";
+import { getCommissionSettingsFor } from "@/app/actions/commissions";
 import { WorksGrid } from "@/components/profile/works-grid";
 import { getArtworksByArtist } from "@/lib/artworks-db";
 
@@ -39,6 +41,9 @@ export default async function PublicProfilePage({ params }: Props) {
   const viewer = userId && !isOwner ? await getProfileById(userId) : null;
   const inbox = viewer?.role === "artist" ? "/dashboard/messages" : "/collector/messages";
   const messageHref = `${inbox}?with=${encodeURIComponent(profile.username)}`;
+  // Artists take commissions unless they've switched them off.
+  const commissionSettings = profile.role === "artist" ? await getCommissionSettingsFor(profile.userId) : null;
+  const takesCommissions = profile.role === "artist" && (commissionSettings?.isOpen ?? true);
 
   const buttonClass =
     "inline-flex items-center gap-2 rounded-xl border border-border px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-raised";
@@ -67,6 +72,21 @@ export default async function PublicProfilePage({ params }: Props) {
                   Message
                 </Link>
               )}
+              {!isOwner &&
+                takesCommissions &&
+                (userId ? (
+                  <RequestCommissionButton
+                    artistUsername={profile.username}
+                    artistName={profile.displayName || profile.username}
+                    turnaroundLabel={commissionSettings?.turnaroundLabel}
+                    termsText={commissionSettings?.termsText}
+                    className={buttonClass}
+                  />
+                ) : (
+                  <Link href={`/sign-in?redirect_url=${encodeURIComponent(`/u/${profile.username}`)}`} className={buttonClass}>
+                    Request a commission
+                  </Link>
+                ))}
               <ShareButton
                 title={`${profile.displayName || profile.username} on ArtSpace`}
                 path={`/u/${profile.username}`}

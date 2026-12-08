@@ -1,6 +1,13 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
 import { formatNaira } from "@/lib/utils";
+import {
+  advanceCommission,
+  getMyCommissions,
+  respondToQuote,
+  withdrawRequest as withdrawOnServer,
+  type CommissionRecord,
+} from "@/app/actions/commissions";
+import { agoLabel, budgetLabel, dateLabel } from "@/store/commissions.store";
 
 export type CollectorCommissionStatus =
   | "awaiting-quote"
@@ -29,7 +36,9 @@ export interface CommissionStage {
 
 export interface CollectorCommission {
   id: string;
+  stage: number;
   artist: string;
+  artistUsername: string;
   artistInitials: string;
   title: string;
   brief: string;
@@ -41,135 +50,113 @@ export interface CollectorCommission {
   completedLabel?: string;
 }
 
-/** The four stages every commission goes through once the deposit is paid. */
-function stagesFor(quote: ReceivedQuote, artist: string): CommissionStage[] {
-  const deposit = Math.round((quote.total * quote.depositPercent) / 100);
-  return [
-    { id: "deposit", label: "Deposit paid", detail: `${formatNaira(deposit)} held in escrow`, status: "done" },
+/** The four steps of an active commission, from the collector's side. */
+function stagesFor(c: CommissionRecord): CommissionStage[] {
+  const q = c.quote!;
+  const artist = c.artist.name.split(" ")[0];
+  const deposit = Math.round((q.total * q.depositPercent) / 100);
+  const steps: Omit<CommissionStage, "status">[] = [
+    {
+      id: "deposit",
+      label: "Deposit",
+      detail: `Send ${artist} the ${formatNaira(deposit)} deposit as you've agreed in Messages. ${artist} confirms it here once it arrives.`,
+    },
     {
       id: "sketch",
       label: "Approve the sketch",
-      detail: `${artist} shares a sketch; ${quote.revisionsIncluded} round${quote.revisionsIncluded === 1 ? "" : "s"} of changes included.`,
-      status: "current",
+      detail: `${artist} shares a sketch in Messages; ${q.revisionsIncluded} round${q.revisionsIncluded === 1 ? "" : "s"} of changes included.`,
       collectorAction: "Approve sketch",
     },
-    { id: "making", label: "Work in progress", detail: `${artist} is making the piece and will post updates.`, status: "upcoming" },
+    { id: "making", label: "Work in progress", detail: `${artist} is making the piece and will post updates.` },
     {
       id: "delivery",
-      label: "Delivery and payout",
-      detail: `The remaining ${formatNaira(quote.total - deposit)} is released when you approve the finished work.`,
-      status: "upcoming",
-      collectorAction: "Approve and release payment",
+      label: "Delivery",
+      detail: `Approve the finished work once you have it. The remaining ${formatNaira(q.total - deposit)} is due then.`,
+      collectorAction: "Approve finished work",
     },
   ];
+  return steps.map((s, i) => ({
+    ...s,
+    status: i < c.stage ? "done" : i === c.stage ? "current" : "upcoming",
+    collectorAction: i === c.stage ? s.collectorAction : undefined,
+  }));
 }
 
-const wanjiruQuote: ReceivedQuote = {
-  total: 480_000,
-  depositPercent: 30,
-  deliveryLabel: "Sep 20",
-  revisionsIncluded: 2,
-  note: "Glass beads on hand-dyed indigo cotton, 90×60cm, ready to hang.",
+const STATUS: Record<CommissionRecord["status"], CollectorCommissionStatus> = {
+  requested: "awaiting-quote",
+  quoted: "quote-received",
+  active: "active",
+  completed: "completed",
+  declined: "declined",
+  withdrawn: "withdrawn",
 };
 
-const seed: CollectorCommission[] = [
-  {
-    id: "cc-bola",
-    artist: "Bola Taiwo",
-    artistInitials: "BT",
-    title: "Bronze figure for an entrance hall",
-    brief: "A standing figure in the spirit of Night Masquerade, about 120cm tall, to greet guests at the door.",
-    budgetLabel: "₦800,000 – ₦1,000,000",
-    requestedLabel: "Requested Jul 8",
-    status: "quote-received",
-    quote: {
-      total: 950_000,
-      depositPercent: 30,
-      deliveryLabel: "Oct 30",
-      revisionsIncluded: 1,
-      note: "Lost-wax bronze with a raffia collar. Casting takes about six weeks after the sketch is approved.",
-    },
-  },
-  {
-    id: "cc-wanjiru",
-    artist: "Wanjiru Kamau",
-    artistInitials: "WK",
-    title: "Indigo beadwork panel",
-    brief: "A beadwork panel leaning indigo rather than red, to hang beside a window.",
-    budgetLabel: "₦400,000 – ₦500,000",
-    requestedLabel: "Started Jun 30",
-    status: "active",
-    quote: wanjiruQuote,
-    stages: stagesFor(wanjiruQuote, "Wanjiru"),
-  },
-  {
-    id: "cc-amara",
-    artist: "Amara Okonkwo",
-    artistInitials: "AO",
-    title: "Large mixed-media piece, cooler tones",
-    brief: "Something like Harmattan Dusk but in cooler tones, around 120×150cm, needed before December.",
-    budgetLabel: "₦800,000 – ₦1,200,000",
-    requestedLabel: "Requested 3 hours ago",
-    status: "awaiting-quote",
-  },
-  {
-    id: "cc-femi",
-    artist: "Femi Ojo",
-    artistInitials: "FO",
-    title: "Lagos Skyline",
-    brief: "The Lagos skyline from Third Mainland Bridge at dusk.",
-    budgetLabel: "₦400,000 – ₦500,000",
-    requestedLabel: "Started Jan 12",
-    status: "completed",
-    quote: { total: 460_000, depositPercent: 30, deliveryLabel: "Mar 8", revisionsIncluded: 1, note: "" },
-    completedLabel: "Mar 8",
-  },
-];
+function toCommission(c: CommissionRecord): CollectorCommission {
+  const name = c.artist.name;
+  return {
+    id: c.id,
+    stage: c.stage,
+    artist: name,
+    artistUsername: c.artist.username,
+    artistInitials: name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?",
+    title: c.quote?.title || c.title,
+    brief: c.brief,
+    budgetLabel: budgetLabel(c.budgetMin, c.budgetMax),
+    requestedLabel: `Requested ${agoLabel(c.createdAt)}`,
+    status: STATUS[c.status],
+    quote: c.quote
+      ? {
+          total: c.quote.total,
+          depositPercent: c.quote.depositPercent,
+          deliveryLabel: c.quote.deliveryDate ? dateLabel(c.quote.deliveryDate) : "",
+          revisionsIncluded: c.quote.revisionsIncluded,
+          note: c.quote.note,
+        }
+      : undefined,
+    stages: c.status === "active" && c.quote ? stagesFor(c) : undefined,
+    completedLabel: c.completedAt ? dateLabel(c.completedAt) : undefined,
+  };
+}
 
 interface CollectorCommissionsState {
   commissions: CollectorCommission[];
-  acceptQuote: (id: string) => void;
-  declineQuote: (id: string) => void;
-  withdrawRequest: (id: string) => void;
-  approveStage: (id: string) => void;
+  loaded: boolean;
+  load: () => Promise<void>;
+  /** Each resolves to an error to show, or null. */
+  acceptQuote: (id: string) => Promise<string | null>;
+  declineQuote: (id: string) => Promise<string | null>;
+  withdrawRequest: (id: string) => Promise<string | null>;
+  approveStage: (id: string) => Promise<string | null>;
   clear: () => void;
 }
 
-export const useCollectorCommissionsStore = create<CollectorCommissionsState>()(
-  persist(
-    (set) => {
-      const update = (id: string, fn: (c: CollectorCommission) => CollectorCommission) =>
-        set((s) => ({ commissions: s.commissions.map((c) => (c.id === id ? fn(c) : c)) }));
+export const useCollectorCommissionsStore = create<CollectorCommissionsState>()((set, get) => {
+  async function run(task: () => Promise<{ ok: true } | { ok: false; error: string }>) {
+    try {
+      const result = await task();
+      if (!result.ok) return result.error;
+      await get().load();
+      return null;
+    } catch {
+      return "Something went wrong. Check your connection.";
+    }
+  }
 
-      return {
-        commissions: seed,
-
-        acceptQuote: (id) =>
-          update(id, (c) =>
-            c.status === "quote-received" && c.quote
-              ? { ...c, status: "active", stages: stagesFor(c.quote, c.artist.split(" ")[0]) }
-              : c
-          ),
-
-        declineQuote: (id) => update(id, (c) => (c.status === "quote-received" ? { ...c, status: "declined" } : c)),
-
-        withdrawRequest: (id) => update(id, (c) => (c.status === "awaiting-quote" ? { ...c, status: "withdrawn" } : c)),
-
-        approveStage: (id) =>
-          update(id, (c) => {
-            if (c.status !== "active" || !c.stages) return c;
-            const i = c.stages.findIndex((st) => st.status === "current");
-            if (i === -1 || !c.stages[i].collectorAction) return c;
-            const stages = c.stages.map((st, j) =>
-              j === i ? { ...st, status: "done" as const } : j === i + 1 ? { ...st, status: "current" as const } : st
-            );
-            const finished = i === stages.length - 1;
-            return finished ? { ...c, stages, status: "completed", completedLabel: "Just now" } : { ...c, stages };
-          }),
-
-        clear: () => set({ commissions: [] }),
-      };
+  return {
+    commissions: [],
+    loaded: false,
+    load: async () => {
+      const { asCollector } = await getMyCommissions();
+      set({ commissions: asCollector.map(toCommission), loaded: true });
     },
-    { name: "artspace-collector-commissions", skipHydration: true }
-  )
-);
+    acceptQuote: (id) => run(() => respondToQuote(id, true)),
+    declineQuote: (id) => run(() => respondToQuote(id, false)),
+    withdrawRequest: (id) => run(() => withdrawOnServer(id)),
+    approveStage: (id) => {
+      const c = get().commissions.find((x) => x.id === id);
+      if (!c) return Promise.resolve("That commission can't be found.");
+      return run(() => advanceCommission(id, c.stage));
+    },
+    clear: () => set({ commissions: [], loaded: false }),
+  };
+});
