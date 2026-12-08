@@ -5,6 +5,7 @@ import { useCartStore } from "@/store/cart.store";
 import { useCollectorCommissionsStore } from "@/store/collector-commissions.store";
 import { useEventBookingsStore } from "@/store/event-bookings.store";
 import { useInteractionsStore } from "@/store/interactions.store";
+import { useMessagesStore } from "@/store/messages.store";
 import { useOrdersStore } from "@/store/orders.store";
 import { useProfileStore } from "@/store/profile.store";
 
@@ -20,6 +21,7 @@ export function useSignOut() {
     useOrdersStore.getState().clear();
     useCollectorCommissionsStore.getState().clear();
     useInteractionsStore.getState().reset();
+    useMessagesStore.getState().reset();
     useEventBookingsStore.getState().clear();
     useProfileStore.getState().reset();
     await signOut({ redirectUrl: "/" });

@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/profile/avatar";
-import { useCollectorMessagesStore } from "@/store/collector-messages.store";
+import { useMessagesStore } from "@/store/messages.store";
 import { useHasMounted } from "@/hooks/use-has-mounted";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { useCollection } from "@/hooks/use-collection";
@@ -37,7 +37,7 @@ export const collectorNavItems = [
 export function CollectorSidebar({ avatarUrl }: { avatarUrl: string | null }) {
   const pathname = usePathname();
   const hasMounted = useHasMounted();
-  const unreadMessagesCount = useCollectorMessagesStore((s) => s.totalUnreadCount());
+  const unreadMessagesCount = useMessagesStore((s) => s.totalUnreadCount());
   const handleLogout = useSignOut();
   const userName = useCurrentUser()?.name;
   const collection = useCollection();

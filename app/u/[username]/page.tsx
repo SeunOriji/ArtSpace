@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
-import { Pencil } from "lucide-react";
+import { MessageCircle, Pencil } from "lucide-react";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
-import { getPostsByAuthor, getProfileByUsername } from "@/lib/profiles";
+import { getPostsByAuthor, getProfileById, getProfileByUsername } from "@/lib/profiles";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { EmptyPosts, PostCard } from "@/components/profile/post-card";
 import { ShareButton } from "@/components/share-button";
@@ -36,6 +36,9 @@ export default async function PublicProfilePage({ params }: Props) {
       : [];
   const isOwner = userId === profile.userId;
   const ownPage = profile.role === "collector" ? "/collector/profile" : "/dashboard/portfolio";
+  const viewer = userId && !isOwner ? await getProfileById(userId) : null;
+  const inbox = viewer?.role === "artist" ? "/dashboard/messages" : "/collector/messages";
+  const messageHref = `${inbox}?with=${encodeURIComponent(profile.username)}`;
 
   const buttonClass =
     "inline-flex items-center gap-2 rounded-xl border border-border px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-raised";
@@ -53,6 +56,15 @@ export default async function PublicProfilePage({ params }: Props) {
                 <Link href={ownPage} className={buttonClass}>
                   <Pencil size={15} className="text-gold" />
                   Edit your profile
+                </Link>
+              )}
+              {!isOwner && (
+                <Link
+                  href={userId ? messageHref : `/sign-in?redirect_url=${encodeURIComponent(messageHref)}`}
+                  className={buttonClass}
+                >
+                  <MessageCircle size={15} className="text-gold" />
+                  Message
                 </Link>
               )}
               <ShareButton

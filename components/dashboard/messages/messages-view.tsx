@@ -1,13 +1,9 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
-import {
-  ChevronLeft,
-  ImageIcon,
-  Search,
-  SendHorizontal,
-  SquarePen,
-} from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { ChevronLeft, ImageIcon, Search, SendHorizontal, SquarePen } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -15,20 +11,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { collectorWorks } from "@/lib/collector-works";
-import { cn, initialsFromName } from "@/lib/utils";
+import { Avatar } from "@/components/profile/avatar";
+import { searchPeople, type Person } from "@/app/actions/messages";
+import { cn } from "@/lib/utils";
 import { useQueryParamOnMount } from "@/hooks/use-query-param";
-import { useMessagesStore, type MessagesStore, type Thread } from "@/store/messages.store";
+import { useMessagesStore, type ChatMessage, type Thread } from "@/store/messages.store";
 
-function ThreadRow({
-  thread,
-  isActive,
-  onSelect,
-}: {
-  thread: Thread;
-  isActive: boolean;
-  onSelect: () => void;
-}) {
+const avatarClass = "rounded-full bg-surface-overlay font-heading text-sm font-bold text-gold";
+
+function ThreadRow({ thread, isActive, onSelect }: { thread: Thread; isActive: boolean; onSelect: () => void }) {
   return (
     <button
       type="button"
@@ -38,28 +29,13 @@ function ThreadRow({
         isActive ? "border-accent bg-surface-raised" : "border-transparent hover:bg-surface-raised"
       )}
     >
-      <span className="relative flex h-12 w-12 flex-none items-center justify-center rounded-full bg-surface-overlay font-heading text-sm font-bold text-gold">
-        {thread.initials}
-        <span
-          className={cn(
-            "absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-surface",
-            thread.isOnline ? "bg-emerald-400" : "bg-foreground-subtle"
-          )}
-        />
-      </span>
+      <Avatar name={thread.name} url={thread.avatarUrl} sizes="48px" className={cn("h-12 w-12", avatarClass)} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <p
-            className={cn(
-              "truncate text-sm text-foreground",
-              thread.unreadCount > 0 ? "font-bold" : "font-semibold"
-            )}
-          >
+          <p className={cn("truncate text-sm text-foreground", thread.unreadCount > 0 ? "font-bold" : "font-semibold")}>
             {thread.name}
           </p>
-          <span className="flex-shrink-0 text-[11px] font-medium text-foreground-subtle">
-            {thread.timeLabel}
-          </span>
+          <span className="flex-shrink-0 text-[11px] font-medium text-foreground-subtle">{thread.timeLabel}</span>
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
           <p
@@ -81,89 +57,92 @@ function ThreadRow({
   );
 }
 
-function ChatBubble({ message }: { message: Thread["messages"][number] }) {
+function ChatBubble({ message }: { message: ChatMessage }) {
   const isMine = message.from === "me";
-
-  if (message.sharedArtwork) {
-    return (
-      <div className={cn("flex flex-col", isMine ? "items-end" : "items-start")}>
-        <div
-          className={cn(
-            "max-w-[75%] rounded-2xl p-1.5",
-            isMine ? "rounded-br-md bg-accent" : "rounded-bl-md bg-surface-raised"
-          )}
-        >
-          <div className="flex items-center gap-3 rounded-xl bg-background p-2">
-            <span className="flex h-12 w-12 flex-none items-center justify-center rounded-lg bg-surface-overlay">
-              <ImageIcon size={18} className="text-foreground-subtle" />
-            </span>
-            <div className="min-w-0">
-              <p className="font-heading text-sm font-bold text-foreground">
-                {message.sharedArtwork.title}
-              </p>
-              <p className="text-xs text-foreground-subtle">{message.sharedArtwork.subtitle}</p>
-            </div>
-          </div>
-        </div>
-        {message.readLabel && (
-          <span className="mt-1 text-[11px] font-medium text-foreground-subtle">{message.readLabel}</span>
-        )}
-      </div>
-    );
-  }
+  const work = message.sharedArtwork;
 
   return (
-    <div className={cn("flex flex-col", isMine ? "items-end" : "items-start")}>
-      <div className={cn("flex max-w-[75%] items-end gap-2", isMine ? "flex-row-reverse" : "flex-row")}>
+    <div className={cn("flex flex-col", isMine ? "items-end" : "items-start", message.pending && "opacity-60")}>
+      {work && (
+        <div className={cn("max-w-[75%] rounded-2xl p-1.5", isMine ? "rounded-br-md bg-accent" : "rounded-bl-md bg-surface-raised")}>
+          <Link href={work.id ? `/works/${work.id}` : "#"} className="flex items-center gap-3 rounded-xl bg-background p-2">
+            <span className="relative flex h-12 w-12 flex-none items-center justify-center overflow-hidden rounded-lg bg-surface-overlay">
+              {work.imageUrl ? (
+                <Image src={work.imageUrl} alt="" fill sizes="48px" className="object-cover" />
+              ) : (
+                <ImageIcon size={18} className="text-foreground-subtle" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <p className="font-heading text-sm font-bold text-foreground">{work.title}</p>
+              <p className="text-xs text-foreground-subtle">{work.subtitle}</p>
+            </div>
+          </Link>
+        </div>
+      )}
+      {message.text && (
         <div
           className={cn(
-            "rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
-            isMine
-              ? "rounded-br-md bg-accent text-white"
-              : "rounded-bl-md bg-surface-raised text-foreground"
+            "max-w-[75%] whitespace-pre-line break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
+            work && "mt-1",
+            isMine ? "rounded-br-md bg-accent text-white" : "rounded-bl-md bg-surface-raised text-foreground"
           )}
         >
           {message.text}
         </div>
-      </div>
-      {message.readLabel && (
-        <span className="mt-1 text-[11px] font-medium text-foreground-subtle">{message.readLabel}</span>
       )}
+      <span className="mt-1 text-[11px] font-medium text-foreground-subtle">
+        {message.pending ? "Sending…" : message.timeLabel}
+      </span>
     </div>
   );
 }
 
-function ThreadPanel({
-  thread,
-  onBack,
-  useStore,
-}: {
-  thread: Thread | undefined;
-  onBack: () => void;
-  useStore: MessagesStore;
-}) {
-  const sendMessage = useStore((s) => s.sendMessage);
+function ThreadPanel({ thread, onBack }: { thread: Thread | undefined; onBack: () => void }) {
+  const sendMessage = useMessagesStore((s) => s.sendMessage);
+  const loadMessages = useMessagesStore((s) => s.loadMessages);
+  const markThreadRead = useMessagesStore((s) => s.markThreadRead);
   const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const threadId = thread?.id;
 
-  function handleSubmit(e: FormEvent) {
+  // Load the conversation, then check for replies every few seconds while it's open.
+  useEffect(() => {
+    if (!threadId) return;
+    const load = () => {
+      if (document.visibilityState !== "visible") return;
+      loadMessages(threadId).then(() => markThreadRead(threadId), () => {});
+    };
+    load();
+    const timer = window.setInterval(load, 8_000);
+    return () => window.clearInterval(timer);
+  }, [threadId, loadMessages, markThreadRead]);
+
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const text = draft.trim();
     if (!text || !thread) return;
-    sendMessage(thread.id, text);
     setDraft("");
+    setError(null);
+    const problem = await sendMessage(thread.id, text);
+    if (problem) {
+      setError(problem);
+      setDraft(text);
+    }
   }
 
   if (!thread) {
     return (
-      <div className="flex flex-1 items-center justify-center text-sm text-foreground-subtle">
-        Select a conversation to start messaging.
+      <div className="flex flex-1 items-center justify-center px-6 text-center text-sm text-foreground-subtle">
+        Select a conversation, or start a new one with the pen button.
       </div>
     );
   }
 
+  const messages = thread.messages;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Header */}
       <header className="flex flex-none items-center justify-between gap-3 border-b border-border-subtle px-4 py-3.5 lg:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <button
@@ -174,47 +153,41 @@ function ThreadPanel({
           >
             <ChevronLeft size={20} />
           </button>
-          <span className="relative flex h-10 w-10 flex-none items-center justify-center rounded-full bg-surface-overlay font-heading text-sm font-bold text-gold">
-            {thread.initials}
-            <span
-              className={cn(
-                "absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-background",
-                thread.isOnline ? "bg-emerald-400" : "bg-foreground-subtle"
-              )}
-            />
-          </span>
+          <Avatar name={thread.name} url={thread.avatarUrl} sizes="40px" className={cn("h-10 w-10", avatarClass)} />
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-foreground">{thread.name}</p>
-            {thread.isOnline && <p className="text-xs font-medium text-emerald-400">Active now</p>}
+            <Link href={`/u/${thread.username}`} className="text-xs font-medium text-foreground-subtle hover:text-foreground">
+              @{thread.username}
+            </Link>
           </div>
         </div>
       </header>
 
-      {/* Messages */}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-5 lg:px-6">
-        {thread.messages.length === 0 ? (
+        {messages === undefined ? (
+          <p className="m-auto text-sm text-foreground-subtle">Loading messages…</p>
+        ) : messages.length === 0 ? (
           <p className="m-auto max-w-[280px] text-center text-sm text-foreground-subtle">
             This is the start of your conversation with {thread.name}. Say hello below.
           </p>
         ) : (
-          <p className="text-center text-[11px] font-semibold text-foreground-subtle">Today</p>
+          messages.map((message) => <ChatBubble key={message.id} message={message} />)
         )}
-        {thread.messages.map((message) => (
-          <ChatBubble key={message.id} message={message} />
-        ))}
       </div>
 
-      {/* Composer */}
-      <form
-        onSubmit={handleSubmit}
-        className="flex flex-none items-center gap-3 border-t border-border-subtle px-4 py-3.5 lg:px-6"
-      >
+      {error && (
+        <p role="alert" className="px-4 pt-2 text-xs text-red-400 lg:px-6">
+          {error}
+        </p>
+      )}
+      <form onSubmit={handleSubmit} className="flex flex-none items-center gap-3 border-t border-border-subtle px-4 py-3.5 lg:px-6">
         <div className="flex flex-1 items-center rounded-full border border-border bg-surface px-4 py-2.5">
           <input
             value={draft}
             maxLength={2000}
             onChange={(e) => setDraft(e.target.value)}
             placeholder={`Message ${thread.name.split(" ")[0]}…`}
+            aria-label={`Message ${thread.name}`}
             className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-subtle"
           />
         </div>
@@ -231,48 +204,40 @@ function ThreadPanel({
   );
 }
 
-/** Inbox UI shared by artists and collectors; `useStore` picks whose threads it shows. */
-export function MessagesView({ useStore = useMessagesStore }: { useStore?: MessagesStore }) {
-  const threads = useStore((s) => s.threads);
-  const markThreadRead = useStore((s) => s.markThreadRead);
+/** The signed-in person's inbox, shared by artists and collectors. */
+export function MessagesView() {
+  const threads = useMessagesStore((s) => s.threads);
+  const loaded = useMessagesStore((s) => s.loaded);
+  const openThread = useMessagesStore((s) => s.openThread);
 
-  const [selectedId, setSelectedId] = useState<string | null>(threads[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-
-  const openThread = useStore((s) => s.openThread);
   const [composeOpen, setComposeOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  // Links like ?with=Chidi%20Eze open that person's conversation, starting one if needed.
-  // This runs before the app-wide rehydrate, so load the saved inbox first or the new thread would be overwritten.
-  useQueryParamOnMount("with", async (name) => {
-    await useStore.persist.rehydrate();
-    handleSelect(useStore.getState().openThread(name.trim().slice(0, 80)));
+  async function startConversation(username: string) {
+    setComposeOpen(false);
+    setNotice(null);
+    const result = await openThread(username);
+    if ("id" in result) setSelectedId(result.id);
+    else setNotice(result.error);
+  }
+
+  // Links like ?with=amara open that person's conversation, starting one if needed.
+  useQueryParamOnMount("with", (username) => {
+    void startConversation(username.trim().slice(0, 40));
   });
 
-  function startConversation(name: string) {
-    setComposeOpen(false);
-    handleSelect(openThread(name));
-  }
-
-  const selectedThread = useMemo(
-    () => threads.find((t) => t.id === selectedId),
-    [threads, selectedId]
-  );
+  const selectedThread = useMemo(() => threads.find((t) => t.id === selectedId), [threads, selectedId]);
 
   const filteredThreads = useMemo(() => {
-    if (!query.trim()) return threads;
-    const q = query.toLowerCase();
-    return threads.filter((t) => t.name.toLowerCase().includes(q));
+    const q = query.trim().toLowerCase();
+    if (!q) return threads;
+    return threads.filter((t) => t.name.toLowerCase().includes(q) || t.username.includes(q));
   }, [threads, query]);
-
-  function handleSelect(id: string) {
-    setSelectedId(id);
-    markThreadRead(id);
-  }
 
   return (
     <div className="flex h-full min-h-0">
-      {/* Conversation list */}
       <div
         className={cn(
           "min-h-0 w-full flex-col border-r border-border-subtle lg:flex lg:w-[340px] lg:flex-none",
@@ -296,58 +261,91 @@ export function MessagesView({ useStore = useMessagesStore }: { useStore?: Messa
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search messages"
+              placeholder="Search conversations"
+              aria-label="Search conversations"
               className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-subtle"
             />
           </div>
+          {notice && (
+            <p role="alert" className="mt-3 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-xs text-foreground-muted">
+              {notice}
+            </p>
+          )}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {filteredThreads.length > 0 ? (
+          {!loaded ? (
+            <p className="px-5 py-10 text-center text-sm text-foreground-subtle">Loading conversations…</p>
+          ) : filteredThreads.length > 0 ? (
             filteredThreads.map((thread) => (
               <ThreadRow
                 key={thread.id}
                 thread={thread}
                 isActive={thread.id === selectedId}
-                onSelect={() => handleSelect(thread.id)}
+                onSelect={() => setSelectedId(thread.id)}
               />
             ))
+          ) : threads.length === 0 ? (
+            <div className="px-5 py-10 text-center">
+              <p className="text-sm font-semibold text-foreground">No conversations yet</p>
+              <p className="mt-1 text-xs text-foreground-subtle">
+                Message an artist about a work or a commission, and the conversation shows up here.
+              </p>
+              <button
+                type="button"
+                onClick={() => setComposeOpen(true)}
+                className="mt-4 rounded-xl bg-accent px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-accent-hover"
+              >
+                Start a conversation
+              </button>
+            </div>
           ) : (
             <p className="px-5 py-10 text-center text-sm text-foreground-subtle">No conversations found.</p>
           )}
         </div>
       </div>
 
-      {/* Active chat */}
       <div className={cn("min-h-0 w-full flex-col lg:flex", selectedId ? "flex" : "hidden lg:flex")}>
-        <ThreadPanel thread={selectedThread} onBack={() => setSelectedId(null)} useStore={useStore} />
+        <ThreadPanel thread={selectedThread} onBack={() => setSelectedId(null)} />
       </div>
       <NewMessageDialog
         open={composeOpen}
         onOpenChange={setComposeOpen}
-        threadNames={threads.map((t) => t.name)}
+        existing={threads.map((t) => t.username)}
         onPick={startConversation}
       />
     </div>
   );
 }
 
-/** Artists with work on ArtSpace, plus support, offered when starting a conversation. */
-const contactNames = [...Array.from(new Set(collectorWorks.map((w) => w.artist))).sort(), "ArtSpace Support"];
-
 function NewMessageDialog({
   open,
   onOpenChange,
-  threadNames,
+  existing,
   onPick,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  threadNames: string[];
-  onPick: (name: string) => void;
+  existing: string[];
+  onPick: (username: string) => void;
 }) {
   const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
-  const people = Array.from(new Set([...threadNames, ...contactNames])).filter((n) => n.toLowerCase().includes(q));
+  const [people, setPeople] = useState<Person[] | null>(null);
+
+  // Search as the person types, a moment after they stop.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      searchPeople(query).then(
+        (found) => !cancelled && setPeople(found),
+        () => !cancelled && setPeople([])
+      );
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, query]);
 
   return (
     <Dialog
@@ -360,7 +358,7 @@ function NewMessageDialog({
       <DialogContent className="sm:max-w-[440px]">
         <DialogHeader>
           <DialogTitle>New message</DialogTitle>
-          <DialogDescription>Pick someone to message.</DialogDescription>
+          <DialogDescription>Find someone by name or username.</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 sm:px-7">
           <div className="mb-3 flex items-center gap-2.5 rounded-xl border border-border bg-background px-3.5 py-2.5 focus-within:border-accent">
@@ -368,26 +366,31 @@ function NewMessageDialog({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by name"
-              aria-label="Search by name"
+              placeholder="Search by name or @username"
+              aria-label="Search by name or username"
               autoFocus
               className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-subtle"
             />
           </div>
-          {people.length > 0 ? (
+          {people === null ? (
+            <p className="py-8 text-center text-sm text-foreground-subtle">Searching…</p>
+          ) : people.length > 0 ? (
             <ul className="flex flex-col">
-              {people.map((name) => (
-                <li key={name}>
+              {people.map((p) => (
+                <li key={p.userId}>
                   <button
                     type="button"
-                    onClick={() => onPick(name)}
+                    onClick={() => onPick(p.username)}
                     className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-surface-raised"
                   >
-                    <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-surface-overlay font-heading text-xs font-bold text-gold">
-                      {initialsFromName(name)}
+                    <Avatar name={p.name} url={p.avatarUrl} sizes="36px" className={cn("h-9 w-9 text-xs", avatarClass)} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold text-foreground">{p.name}</span>
+                      <span className="block truncate text-xs text-foreground-subtle">
+                        @{p.username}, {p.role}
+                      </span>
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-sm font-bold text-foreground">{name}</span>
-                    {threadNames.includes(name) && (
+                    {existing.includes(p.username) && (
                       <span className="flex-shrink-0 text-xs text-foreground-subtle">Existing chat</span>
                     )}
                   </button>
