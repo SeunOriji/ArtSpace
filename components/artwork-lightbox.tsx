@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { useHasMounted } from "@/hooks/use-has-mounted";
 import Image from "next/image";
 import { AnimatePresence, motion, type PanInfo } from "framer-motion";
 import { X } from "lucide-react";
@@ -59,11 +60,9 @@ function ArtworkLightboxOverlay({
   artwork: LightboxArtwork | null;
   onClose: () => void;
 }) {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useHasMounted();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => setMounted(true), []);
 
   // Lock background scroll while the overlay is open.
   useEffect(() => {
@@ -227,5 +226,23 @@ export function ArtworkThumbnail({ artwork, sizes, className, priority }: Artwor
         priority={priority}
       />
     </motion.div>
+  );
+}
+
+/** A plain button that opens `artwork` in the lightbox. */
+export function ViewArtworkButton({
+  artwork,
+  className,
+  children,
+}: {
+  artwork: LightboxArtwork;
+  className?: string;
+  children: ReactNode;
+}) {
+  const { open } = useArtworkLightbox();
+  return (
+    <button type="button" onClick={() => open(artwork)} className={className}>
+      {children}
+    </button>
   );
 }

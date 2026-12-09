@@ -5,12 +5,9 @@ import Link from "next/link";
 import { BadgeCheck, Bookmark, Check, ChevronDown, Heart, Play, Search, ShoppingCart, SlidersHorizontal, X } from "lucide-react";
 import { ArtworkThumbnail } from "@/components/artwork-lightbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import { cn, formatNaira, formatNairaShort } from "@/lib/utils";
 import {
-  collectorWorks,
   collectorWorkToCartItem,
-  formatNaira,
-  formatNairaShort,
   type CollectorMedium,
   type CollectorWork,
   type ShipFrom,
@@ -18,6 +15,7 @@ import {
 import { useCartStore } from "@/store/cart.store";
 import { useInteractionsStore } from "@/store/interactions.store";
 import { useHasMounted } from "@/hooks/use-has-mounted";
+import { useQueryParamOnMount } from "@/hooks/use-query-param";
 import { CartPanel, cartTotals, itemCountLabel, useCartItems, useIsInCart } from "./cart-panel";
 
 type Chip = "all" | "new" | "limited" | "under200k" | "following";
@@ -43,6 +41,8 @@ const mediums: { key: CollectorMedium | "all"; label: string }[] = [
   { key: "textile", label: "Textile & craft" },
   { key: "ceramic", label: "Ceramic" },
   { key: "print", label: "Print" },
+  { key: "digital", label: "Digital" },
+  { key: "mixed", label: "Mixed media" },
 ];
 
 const countries: ShipFrom[] = ["Nigeria", "Ghana", "Kenya"];
@@ -67,7 +67,15 @@ interface Filters {
   shipFrom: ShipFrom[];
 }
 
-function FilterPanel({ filters, onChange }: { filters: Filters; onChange: (f: Filters) => void }) {
+function FilterPanel({
+  filters,
+  onChange,
+  works,
+}: {
+  filters: Filters;
+  onChange: (f: Filters) => void;
+  works: CollectorWork[];
+}) {
   function toggleCountry(c: ShipFrom) {
     const shipFrom = filters.shipFrom.includes(c)
       ? filters.shipFrom.filter((x) => x !== c)
@@ -82,7 +90,7 @@ function FilterPanel({ filters, onChange }: { filters: Filters; onChange: (f: Fi
         <div className="flex flex-col gap-0.5">
           {mediums.map((m) => {
             const count =
-              m.key === "all" ? collectorWorks.length : collectorWorks.filter((w) => w.medium === m.key).length;
+              m.key === "all" ? works.length : works.filter((w) => w.medium === m.key).length;
             const active = filters.medium === m.key;
             return (
               <button
@@ -156,7 +164,8 @@ function FilterPanel({ filters, onChange }: { filters: Filters; onChange: (f: Fi
   );
 }
 
-function WorkCard({ work }: { work: CollectorWork }) {
+/** A marketplace work tile with save and add-to-cart; also used on the Saved page. */
+export function CollectorWorkCard({ work }: { work: CollectorWork }) {
   const hasMounted = useHasMounted();
   const inCart = useIsInCart(work.id);
   const toggleItem = useCartStore((s) => s.toggleItem);
@@ -211,7 +220,13 @@ function WorkCard({ work }: { work: CollectorWork }) {
 
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-2">
-          <p className="truncate font-heading text-sm font-bold text-foreground sm:text-[15px]">{work.title}</p>
+          {work.href ? (
+            <Link href={work.href} className="truncate font-heading text-sm font-bold text-foreground hover:text-accent sm:text-[15px]">
+              {work.title}
+            </Link>
+          ) : (
+            <p className="truncate font-heading text-sm font-bold text-foreground sm:text-[15px]">{work.title}</p>
+          )}
           <p className="flex-shrink-0 font-heading text-xs font-extrabold text-accent sm:text-sm">
             {formatNairaShort(work.price)}
           </p>
@@ -247,10 +262,20 @@ function WorkCard({ work }: { work: CollectorWork }) {
   );
 }
 
-export function MarketplaceView() {
+/** Every work for sale right now, from the database. */
+export function MarketplaceView({
+  listings = [],
+  savedHref = "/collector/saved",
+}: {
+  listings?: CollectorWork[];
+  /** Where the bookmark button goes; artists have no Saved page. Null hides it. */
+  savedHref?: string | null;
+}) {
+  const allWorks = listings;
   const [chip, setChip] = useState<Chip>("all");
   const [sortBy, setSortBy] = useState<SortBy>("trending");
   const [query, setQuery] = useState("");
+  useQueryParamOnMount("q", setQuery);
   const [filters, setFilters] = useState<Filters>({ medium: "all", maxPrice: PRICE_MAX, shipFrom: [] });
   const [cartOpen, setCartOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -260,14 +285,14 @@ export function MarketplaceView() {
 
   const visibleWorks = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = collectorWorks.filter((w) => {
+    const list = allWorks.filter((w) => {
       if (chip === "new" && !w.isNew) return false;
       if (chip === "limited" && !w.isLimited) return false;
       if (chip === "under200k" && w.price >= 200_000) return false;
       if (chip === "following" && !w.followed) return false;
       if (filters.medium !== "all" && w.medium !== filters.medium) return false;
       if (filters.maxPrice < PRICE_MAX && w.price > filters.maxPrice) return false;
-      if (filters.shipFrom.length > 0 && !filters.shipFrom.includes(w.country)) return false;
+      if (filters.shipFrom.length > 0 && !(w.country && filters.shipFrom.includes(w.country))) return false;
       if (q && ![w.title, w.artist, w.mediumLabel, w.city].some((s) => s.toLowerCase().includes(q))) return false;
       return true;
     });
@@ -277,7 +302,7 @@ export function MarketplaceView() {
       if (sortBy === "newest") return Number(Boolean(b.isNew)) - Number(Boolean(a.isNew));
       return b.trending - a.trending;
     });
-  }, [chip, sortBy, query, filters]);
+  }, [allWorks, chip, sortBy, query, filters]);
 
   const activeFilterCount =
     (filters.medium !== "all" ? 1 : 0) + (filters.maxPrice < PRICE_MAX ? 1 : 0) + filters.shipFrom.length;
@@ -310,13 +335,15 @@ export function MarketplaceView() {
               />
             </div>
             <div className="ml-auto flex items-center gap-2.5">
+{savedHref && (
               <Link
-                href="/collector/saved"
+                href={savedHref}
                 aria-label="Saved works"
                 className="hidden h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface text-foreground-muted transition-colors hover:text-foreground sm:flex"
               >
                 <Bookmark size={16} />
               </Link>
+              )}
               <button
                 type="button"
                 onClick={() => setCartOpen(true)}
@@ -366,7 +393,7 @@ export function MarketplaceView() {
           {/* Desktop filters */}
           <aside className="hidden w-56 flex-shrink-0 border-r border-border px-4 py-6 lg:block">
             <div className="sticky top-24">
-              <FilterPanel filters={filters} onChange={setFilters} />
+              <FilterPanel filters={filters} onChange={setFilters} works={allWorks} />
             </div>
           </aside>
 
@@ -419,7 +446,14 @@ export function MarketplaceView() {
               ))}
             </div>
 
-            {visibleWorks.length === 0 ? (
+            {allWorks.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 py-20 text-center">
+                <p className="font-heading text-base font-extrabold text-foreground">Nothing for sale yet</p>
+                <p className="max-w-sm text-sm text-foreground-muted">
+                  Works appear here as soon as artists publish them for sale. Check back soon.
+                </p>
+              </div>
+            ) : visibleWorks.length === 0 ? (
               <div className="flex flex-col items-center gap-3 py-20 text-center">
                 <p className="font-heading text-base font-extrabold text-foreground">No works match these filters</p>
                 <button type="button" onClick={resetAll} className="text-sm font-bold text-accent hover:text-accent-hover">
@@ -429,7 +463,7 @@ export function MarketplaceView() {
             ) : (
               <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 lg:grid-cols-2 lg:gap-x-5 xl:grid-cols-3">
                 {visibleWorks.map((w) => (
-                  <WorkCard key={w.id} work={w} />
+                  <CollectorWorkCard key={w.id} work={w} />
                 ))}
               </div>
             )}
@@ -486,7 +520,7 @@ export function MarketplaceView() {
             </button>
           </div>
           <div className="flex-1 overflow-y-auto px-5 py-5">
-            <FilterPanel filters={filters} onChange={setFilters} />
+            <FilterPanel filters={filters} onChange={setFilters} works={allWorks} />
             <div className="mt-6">
               <label htmlFor="market-sort-mobile" className="mb-2.5 block px-1 text-[11px] font-bold uppercase tracking-wider text-foreground-subtle">
                 Sort by

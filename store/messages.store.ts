@@ -1,9 +1,20 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { initialsFromName } from "@/lib/utils";
+import {
+  getMessages,
+  listThreads,
+  markRead,
+  openConversation,
+  sendMessage as sendOnServer,
+  type Message,
+  type ThreadSummary,
+} from "@/app/actions/messages";
 
 export interface SharedArtwork {
+  id?: string;
   title: string;
   subtitle: string;
+  imageUrl?: string;
 }
 
 export interface ChatMessage {
@@ -12,172 +23,143 @@ export interface ChatMessage {
   text?: string;
   sharedArtwork?: SharedArtwork;
   timeLabel: string;
-  readLabel?: string;
+  createdAt: string;
+  /** True while a message is on its way to the server. */
+  pending?: boolean;
 }
 
 export interface Thread {
   id: string;
   name: string;
+  username: string;
+  avatarUrl: string | null;
   initials: string;
-  isOnline: boolean;
   timeLabel: string;
+  lastMessageAt: string;
   preview: string;
   previewIsMine: boolean;
   unreadCount: number;
-  messages: ChatMessage[];
+  /** Loaded when the conversation is opened. */
+  messages?: ChatMessage[];
 }
 
-const seedThreads: Thread[] = [
-  {
-    id: "chidi",
-    name: "Chidi Eze",
-    initials: "CE",
-    isOnline: true,
-    timeLabel: "2:14 PM",
-    preview: "Perfect — sending a quote now 🎨",
-    previewIsMine: true,
-    unreadCount: 0,
-    messages: [
-      {
-        id: "m1",
-        from: "them",
-        text: "Hi Amara! I saw Harmattan Dusk and I'm obsessed. Do you take commissions?",
-        timeLabel: "1:52 PM",
-      },
-      {
-        id: "m2",
-        from: "me",
-        text: "Thank you so much 🙏 Yes I do — I'm open right now. What did you have in mind?",
-        timeLabel: "1:55 PM",
-      },
-      {
-        id: "m3",
-        from: "them",
-        text: "A large piece for my living room — same energy but cooler tones. Around 120×150cm, before December. Budget's flexible, ₦800k–1.2M.",
-        timeLabel: "2:02 PM",
-      },
-      {
-        id: "m4",
-        from: "me",
-        sharedArtwork: { title: "Harmattan Dusk", subtitle: "Reference · Oil & mixed media" },
-        timeLabel: "2:10 PM",
-      },
-      {
-        id: "m5",
-        from: "me",
-        text: "Perfect. I'll put together a quote with milestones now — you'll be able to accept it right here. 🎨",
-        timeLabel: "2:14 PM",
-        readLabel: "Read 2:14 PM",
-      },
-    ],
-  },
-  {
-    id: "tunde",
-    name: "Tunde Adeyemi",
-    initials: "TA",
-    isOnline: true,
-    timeLabel: "1:02 PM",
-    preview: "That process reel was 🔥🔥",
-    previewIsMine: false,
-    unreadCount: 2,
-    messages: [
-      { id: "m1", from: "them", text: "That process reel was 🔥🔥", timeLabel: "1:02 PM" },
-    ],
-  },
-  {
-    id: "ngozi",
-    name: "Ngozi Eze",
-    initials: "NE",
-    isOnline: false,
-    timeLabel: "11:40 AM",
-    preview: "You: Let's share that kiln next week",
-    previewIsMine: true,
-    unreadCount: 0,
-    messages: [
-      { id: "m1", from: "me", text: "Let's share that kiln next week", timeLabel: "11:40 AM" },
-    ],
-  },
-  {
-    id: "kwame",
-    name: "Kwame Boateng",
-    initials: "KB",
-    isOnline: false,
-    timeLabel: "Yesterday",
-    preview: "Sent a photo",
-    previewIsMine: false,
-    unreadCount: 1,
-    messages: [
-      {
-        id: "m1",
-        from: "them",
-        sharedArtwork: { title: "Studio corner", subtitle: "Photo" },
-        timeLabel: "Yesterday",
-      },
-    ],
-  },
-  {
-    id: "ifeoma",
-    name: "Ifeoma M.",
-    initials: "IM",
-    isOnline: false,
-    timeLabel: "Yesterday",
-    preview: "You: Thank you! 🙏",
-    previewIsMine: true,
-    unreadCount: 0,
-    messages: [{ id: "m1", from: "me", text: "Thank you! 🙏", timeLabel: "Yesterday" }],
-  },
-  {
-    id: "bola",
-    name: "Bola Taiwo",
-    initials: "BT",
-    isOnline: false,
-    timeLabel: "Mon",
-    preview: "Are the pieces still available?",
-    previewIsMine: false,
-    unreadCount: 0,
-    messages: [
-      { id: "m1", from: "them", text: "Are the pieces still available?", timeLabel: "Mon" },
-    ],
-  },
-];
+/** "3:40 PM" today, "Yesterday", a weekday this week, or a date. */
+export function messageTime(iso: string, now = new Date()) {
+  const d = new Date(iso);
+  const days = Math.floor((startOfDay(now) - startOfDay(d)) / 86_400_000);
+  if (days <= 0) return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (days === 1) return "Yesterday";
+  if (days < 7) return d.toLocaleDateString(undefined, { weekday: "short" });
+  return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
+function startOfDay(d: Date) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+function toThread(t: ThreadSummary, messages?: ChatMessage[]): Thread {
+  return {
+    id: t.id,
+    name: t.person.name,
+    username: t.person.username,
+    avatarUrl: t.person.avatarUrl,
+    initials: initialsFromName(t.person.name),
+    timeLabel: t.lastMessage ? messageTime(t.lastMessageAt) : "",
+    lastMessageAt: t.lastMessageAt,
+    preview: t.lastMessage ? (t.lastMessageIsMine ? `You: ${t.lastMessage}` : t.lastMessage) : "No messages yet",
+    previewIsMine: t.lastMessageIsMine,
+    unreadCount: t.unreadCount,
+    messages,
+  };
+}
+
+function toChat(m: Message): ChatMessage {
+  return {
+    id: m.id,
+    from: m.mine ? "me" : "them",
+    text: m.body || undefined,
+    sharedArtwork: m.sharedWork
+      ? { id: m.sharedWork.id, title: m.sharedWork.title, subtitle: m.sharedWork.artistName, imageUrl: m.sharedWork.imageUrl }
+      : undefined,
+    timeLabel: messageTime(m.createdAt),
+    createdAt: m.createdAt,
+  };
+}
 
 interface MessagesState {
   threads: Thread[];
-  sendMessage: (threadId: string, text: string) => void;
+  loaded: boolean;
+  /** Reloads the conversation list, keeping messages already loaded. */
+  refresh: () => Promise<void>;
+  loadMessages: (threadId: string) => Promise<void>;
+  /** Sends a message; resolves to an error to show, or null. */
+  sendMessage: (threadId: string, text: string) => Promise<string | null>;
   markThreadRead: (threadId: string) => void;
+  /** Finds or starts a conversation by username; resolves to its id, or an error. */
+  openThread: (username: string) => Promise<{ id: string } | { error: string }>;
   totalUnreadCount: () => number;
+  reset: () => void;
 }
 
-export const useMessagesStore = create<MessagesState>()(
-  persist(
-    (set, get) => ({
-      threads: seedThreads,
+export const useMessagesStore = create<MessagesState>()((set, get) => ({
+  threads: [],
+  loaded: false,
 
-      sendMessage: (threadId, text) =>
-        set((s) => ({
-          threads: s.threads.map((t) =>
-            t.id === threadId
-              ? {
-                  ...t,
-                  preview: text,
-                  previewIsMine: true,
-                  timeLabel: "Now",
-                  messages: [
-                    ...t.messages,
-                    { id: `m${Date.now()}`, from: "me", text, timeLabel: "Now" },
-                  ],
-                }
-              : t
-          ),
-        })),
+  refresh: async () => {
+    const list = await listThreads();
+    const current = new Map(get().threads.map((t) => [t.id, t]));
+    set({ threads: list.map((t) => toThread(t, current.get(t.id)?.messages)), loaded: true });
+  },
 
-      markThreadRead: (threadId) =>
-        set((s) => ({
-          threads: s.threads.map((t) => (t.id === threadId ? { ...t, unreadCount: 0 } : t)),
-        })),
+  loadMessages: async (threadId) => {
+    const messages = (await getMessages(threadId)).map(toChat);
+    set((s) => ({ threads: s.threads.map((t) => (t.id === threadId ? { ...t, messages } : t)) }));
+  },
 
-      totalUnreadCount: () => get().threads.reduce((sum, t) => sum + t.unreadCount, 0),
-    }),
-    { name: "artspace-messages", skipHydration: true }
-  )
-);
+  sendMessage: async (threadId, text) => {
+    const tempId = `pending-${Date.now()}`;
+    const now = new Date().toISOString();
+    const optimistic: ChatMessage = { id: tempId, from: "me", text, timeLabel: messageTime(now), createdAt: now, pending: true };
+    const update = (fn: (t: Thread) => Thread) =>
+      set((s) => ({ threads: s.threads.map((t) => (t.id === threadId ? fn(t) : t)) }));
+    update((t) => ({ ...t, messages: [...(t.messages ?? []), optimistic] }));
+
+    const result = await sendOnServer(threadId, text).catch(() => ({ ok: false as const, error: "Couldn't send. Check your connection." }));
+    if (!result.ok) {
+      update((t) => ({ ...t, messages: (t.messages ?? []).filter((m) => m.id !== tempId) }));
+      return result.error;
+    }
+    const sent = toChat(result.message);
+    update((t) => ({
+      ...t,
+      messages: (t.messages ?? []).map((m) => (m.id === tempId ? sent : m)),
+      preview: `You: ${text}`,
+      previewIsMine: true,
+      timeLabel: sent.timeLabel,
+      lastMessageAt: sent.createdAt,
+    }));
+    // Most recent conversation first.
+    set((s) => ({ threads: [...s.threads].sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt)) }));
+    return null;
+  },
+
+  markThreadRead: (threadId) => {
+    const thread = get().threads.find((t) => t.id === threadId);
+    if (!thread) return;
+    set((s) => ({ threads: s.threads.map((t) => (t.id === threadId ? { ...t, unreadCount: 0 } : t)) }));
+    void markRead(threadId).catch(() => {});
+  },
+
+  openThread: async (username) => {
+    const result = await openConversation(username).catch(() => ({ ok: false as const, error: "Couldn't open that conversation." }));
+    if (!result.ok) return { error: result.error };
+    const thread = toThread(result.thread);
+    set((s) => (s.threads.some((t) => t.id === thread.id) ? s : { threads: [thread, ...s.threads] }));
+    return { id: thread.id };
+  },
+
+  totalUnreadCount: () => get().threads.reduce((sum, t) => sum + t.unreadCount, 0),
+  reset: () => set({ threads: [], loaded: false }),
+}));
+
+export type MessagesStore = typeof useMessagesStore;

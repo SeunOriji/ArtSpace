@@ -1,9 +1,8 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
-import { artworks } from "@/lib/artworks";
+import { getActivity, markNotificationsRead, type Activity } from "@/app/actions/account";
 
 export type NotificationType = "sale" | "comment" | "tag" | "like" | "share" | "follow";
-export type NotificationCategory = "likes" | "comments" | "shares" | "sales";
+export type NotificationCategory = "likes" | "comments" | "sales" | "commissions";
 
 export interface NotificationPart {
   text: string;
@@ -14,127 +13,92 @@ export interface Notification {
   id: string;
   type: NotificationType;
   category?: NotificationCategory;
+  actorName: string;
+  actorAvatar: string | null;
   actorInitials: string;
   parts: NotificationPart[];
   timeLabel: string;
+  createdAt: string;
   group: "new" | "earlier";
   thumbnail?: boolean;
   image?: string;
-  isFollow?: boolean;
+  href: string;
   read: boolean;
 }
 
-const seedNotifications: Notification[] = [
-  {
-    id: "n1",
-    type: "sale",
-    category: "sales",
-    actorInitials: "CE",
-    parts: [
-      { text: "Chidi Eze", bold: true },
-      { text: " purchased " },
-      { text: "Movement No. 4", bold: true },
-      { text: " — ₦480,000", bold: true },
-    ],
-    timeLabel: "12 minutes ago · Tap to arrange shipping",
-    group: "new",
-    thumbnail: true,
-    image: artworks[22]?.image,
-    read: false,
-  },
-  {
-    id: "n2",
-    type: "comment",
-    category: "comments",
-    actorInitials: "TA",
-    parts: [{ text: "Tunde A.", bold: true }, { text: " commented: “The texture in this is unreal 🔥”" }],
-    timeLabel: "1 hour ago · Harmattan Dusk",
-    group: "new",
-    thumbnail: true,
-    image: artworks[20]?.image,
-    read: false,
-  },
-  {
-    id: "n3",
-    type: "tag",
-    category: "shares",
-    actorInitials: "NK",
-    parts: [
-      { text: "Nneka K.", bold: true },
-      { text: " tagged you in a post about the Lagos Contemporary Fair" },
-    ],
-    timeLabel: "2 hours ago",
-    group: "new",
-    read: false,
-  },
-  {
-    id: "n4",
-    type: "like",
-    category: "likes",
-    actorInitials: "AO",
-    parts: [
-      { text: "Ada O.", bold: true },
-      { text: ", " },
-      { text: "Femi B.", bold: true },
-      { text: " and " },
-      { text: "22 others", bold: true },
-      { text: " liked " },
-      { text: "Reclaimed Throne", bold: true },
-    ],
-    timeLabel: "3 hours ago",
-    group: "new",
-    thumbnail: true,
-    image: artworks[21]?.image,
-    read: false,
-  },
-  {
-    id: "n5",
-    type: "share",
-    category: "shares",
-    actorInitials: "KB",
-    parts: [
-      { text: "Kwame B.", bold: true },
-      { text: " shared " },
-      { text: "Harmattan Dusk", bold: true },
-      { text: " to their story" },
-    ],
-    timeLabel: "Yesterday",
-    group: "earlier",
-    read: true,
-  },
-  {
-    id: "n6",
-    type: "follow",
-    actorInitials: "IM",
-    parts: [{ text: "Ifeoma M.", bold: true }, { text: " started following you" }],
-    timeLabel: "Yesterday",
-    group: "earlier",
-    isFollow: true,
-    read: true,
-  },
-];
+const KIND: Record<Activity["kind"], { type: NotificationType; category: NotificationCategory }> = {
+  like: { type: "like", category: "likes" },
+  comment: { type: "comment", category: "comments" },
+  sale: { type: "sale", category: "sales" },
+  order: { type: "sale", category: "sales" },
+  commission: { type: "tag", category: "commissions" },
+  quote: { type: "tag", category: "commissions" },
+};
+
+const NEW_FOR_MS = 3 * 24 * 60 * 60 * 1000;
+
+function timeLabel(iso: string, now = Date.now()) {
+  const minutes = Math.round((now - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.round(hours / 24);
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
+const initials = (name: string) =>
+  name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
 
 interface NotificationsState {
   notifications: Notification[];
-  followedBackIds: Record<string, boolean>;
+  loaded: boolean;
+  load: () => Promise<void>;
   markAllRead: () => void;
+  /** Marks one as read in this browser; "Mark all as read" saves it to the account. */
   markRead: (id: string) => void;
-  followBack: (id: string) => void;
   unreadCount: () => number;
+  reset: () => void;
 }
 
-export const useNotificationsStore = create<NotificationsState>()(
-  persist(
-    (set, get) => ({
-      notifications: seedNotifications,
-      followedBackIds: {},
-      markAllRead: () =>
-        set((s) => ({ notifications: s.notifications.map((n) => ({ ...n, read: true })) })),
-      markRead: (id) =>
-        set((s) => ({ notifications: s.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)) })),
-      followBack: (id) => set((s) => ({ followedBackIds: { ...s.followedBackIds, [id]: true } })),
-      unreadCount: () => get().notifications.filter((n) => !n.read).length,
-    }),
-    { name: "artspace-notifications", skipHydration: true }
-  )
-);
+export const useNotificationsStore = create<NotificationsState>()((set, get) => ({
+  notifications: [],
+  loaded: false,
+
+  load: async () => {
+    const { items, readAt } = await getActivity();
+    const now = Date.now();
+    const readLocally = new Set(get().notifications.filter((n) => n.read).map((n) => n.id));
+    set({
+      loaded: true,
+      notifications: items.map((a) => ({
+        id: a.id,
+        ...KIND[a.kind],
+        actorName: a.actorName,
+        actorAvatar: a.actorAvatar,
+        actorInitials: initials(a.actorName),
+        parts: a.parts,
+        timeLabel: timeLabel(a.createdAt, now),
+        createdAt: a.createdAt,
+        group: now - new Date(a.createdAt).getTime() < NEW_FOR_MS ? "new" : "earlier",
+        thumbnail: Boolean(a.image),
+        image: a.image ?? undefined,
+        href: a.href,
+        read: readLocally.has(a.id) || (readAt !== null && a.createdAt <= readAt),
+      })),
+    });
+  },
+
+  markAllRead: () => {
+    set((s) => ({ notifications: s.notifications.map((n) => ({ ...n, read: true })) }));
+    void markNotificationsRead().catch(() => {});
+  },
+
+  markRead: (id) =>
+    set((s) => ({ notifications: s.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)) })),
+
+  unreadCount: () => get().notifications.filter((n) => !n.read).length,
+  reset: () => set({ notifications: [], loaded: false }),
+}));

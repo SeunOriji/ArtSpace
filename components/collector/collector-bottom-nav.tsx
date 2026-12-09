@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, Compass, LayoutGrid, MessageCircle, ShoppingBag } from "lucide-react";
+import { CalendarDays, Compass, LayoutGrid, UserRound, MessageCircle, ShoppingBag } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMessagesStore } from "@/store/messages.store";
 import { useHasMounted } from "@/hooks/use-has-mounted";
@@ -13,6 +13,7 @@ const navItems = [
   { label: "Events", href: "/collector/events", icon: CalendarDays },
   { label: "Chats", href: "/collector/messages", icon: MessageCircle },
   { label: "Collection", href: "/collector/collection", icon: LayoutGrid },
+  { label: "Profile", href: "/collector/profile", icon: UserRound },
 ];
 
 export function CollectorBottomNav() {
@@ -29,7 +30,7 @@ export function CollectorBottomNav() {
             key={href}
             href={href}
             className={cn(
-              "relative flex flex-col items-center gap-1 px-3 py-1 text-xs",
+              "relative flex flex-col items-center gap-1 px-1.5 py-1 text-xs",
               isActive ? "text-accent" : "text-foreground-subtle"
             )}
           >

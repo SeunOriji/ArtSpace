@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import Image from "next/image";
 import { Camera, Check, ChevronDown, Globe, Instagram, Linkedin, Pencil, Twitter } from "lucide-react";
 import {
   Dialog,
@@ -12,7 +13,34 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import { cn, initialsFromName } from "@/lib/utils";
+import { cropSquareToBlob, resizeImage, resizeImageToBlob } from "@/lib/resize-image";
+import { useProfileStore, type ArtistProfile, type Availability } from "@/store/profile.store";
+import { setAvatar, updateArtistDetails, updateProfile } from "@/app/actions/profile";
+import { uploadImage } from "@/lib/upload-image";
+import { normalizeUsername, usernameProblem, USERNAME_MAX } from "@/lib/username";
+import type { Profile } from "@/lib/profiles";
+
+/** The signed-in artist's profile as saved on the server. */
+export type AccountProfile = Profile;
+
+/** The saved profile in the shape this form edits. */
+export function accountToForm(account: AccountProfile): ArtistProfile {
+  return {
+    displayName: account.displayName || account.username,
+    username: account.username,
+    discipline: account.discipline,
+    location: account.location,
+    bio: account.bio,
+    availability: account.availability,
+    instagram: account.instagram,
+    linkedin: account.linkedin,
+    twitter: account.twitter,
+    website: account.website,
+    avatar: account.avatarUrl ?? undefined,
+    cover: account.coverUrl ?? undefined,
+  };
+}
 
 const disciplines = [
   "Oil & mixed media",
@@ -29,32 +57,122 @@ const availabilityOptions = [
   { key: "closed", label: "Closed", dot: "bg-foreground-subtle" },
 ] as const;
 
-type AvailabilityKey = (typeof availabilityOptions)[number]["key"];
-
 const MAX_BIO_LENGTH = 280;
 
-export function EditProfileModal() {
+/**
+ * Edit an artist's public profile. Signed in, everything is saved on the server
+ * (photos upload when you save); in the signed-out demo it stays in this browser.
+ */
+export function EditProfileModal({ account }: { account: AccountProfile | null }) {
   const [open, setOpen] = useState(false);
-  const [displayName, setDisplayName] = useState("Amara Okonkwo");
-  const [username, setUsername] = useState("amara.o");
-  const [discipline, setDiscipline] = useState(disciplines[0]);
-  const [location, setLocation] = useState("Lagos, Nigeria");
-  const [bio, setBio] = useState(
-    "I paint movement and memory — the way light falls across Lagos at dusk, the textures of cloth and clay. Each work layers oil with reclaimed material from my neighbourhood."
-  );
-  const [availability, setAvailability] = useState<AvailabilityKey>("open");
-  const [instagram, setInstagram] = useState("amara.makes");
-  const [linkedin, setLinkedin] = useState("");
-  const [twitter, setTwitter] = useState("");
-  const [website, setWebsite] = useState("amaraokonkwo.com");
+  const stored = useProfileStore((st) => st.profile);
+  const saved: ArtistProfile = account ? accountToForm(account) : stored;
+  // Newly picked photos, uploaded only when the person saves.
+  const pendingAvatar = useRef<Blob | null>(null);
+  const pendingCover = useRef<Blob | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const saveProfile = useProfileStore((st) => st.saveProfile);
+  const [form, setForm] = useState<ArtistProfile>(saved);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const coverInput = useRef<HTMLInputElement>(null);
+  const avatarInput = useRef<HTMLInputElement>(null);
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  function set<K extends keyof ArtistProfile>(key: K, value: ArtistProfile[K]) {
+    setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  function handleOpenChange(next: boolean) {
+    // Start from the saved profile each time, so Cancel discards edits.
+    if (next) {
+      setForm(saved);
+      setImageError(null);
+      setSaveError(null);
+      pendingAvatar.current = null;
+      pendingCover.current = null;
+    }
+    setOpen(next);
+  }
+
+  async function handleImage(e: ChangeEvent<HTMLInputElement>, key: "avatar" | "cover") {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setImageError("Choose a JPG, PNG or WebP image.");
+    if (file.size > 20 * 1024 * 1024) return setImageError("Images must be under 20 MB.");
+    try {
+      if (account) {
+        // Show a local preview; the photo uploads when the person saves.
+        const blob = key === "avatar" ? await cropSquareToBlob(file) : await resizeImageToBlob(file, 1800);
+        (key === "avatar" ? pendingAvatar : pendingCover).current = blob;
+        set(key, URL.createObjectURL(blob));
+      } else {
+        set(key, await resizeImage(file, key === "avatar" ? 320 : 1400));
+      }
+      setImageError(null);
+    } catch {
+      setImageError("That image couldn't be read. Try another file.");
+    }
+  }
+
+  const username = normalizeUsername(form.username);
+  const usernameError = username === normalizeUsername(saved.username) ? null : usernameProblem(username);
+
+  async function saveToServer(next: ArtistProfile, account: AccountProfile): Promise<string | null> {
+    // Username, name and statement first: the server refuses a username someone else has.
+    const data = new FormData();
+    data.set("username", next.username);
+    data.set("displayName", next.displayName);
+    data.set("bio", next.bio);
+    const result = await updateProfile({ error: null }, data);
+    if (result.error) return result.error;
+
+    let coverUrl: string | undefined;
+    try {
+      if (pendingCover.current) coverUrl = await uploadImage(pendingCover.current, "covers", account.userId);
+      if (pendingAvatar.current) {
+        const url = await uploadImage(pendingAvatar.current, "avatars", account.userId);
+        const photo = await setAvatar(url);
+        if (photo.error) return photo.error;
+        pendingAvatar.current = null;
+      }
+    } catch {
+      return "Your details were saved, but a photo didn't upload. Try again.";
+    }
+
+    const details = await updateArtistDetails({
+      discipline: next.discipline,
+      location: next.location,
+      availability: next.availability,
+      instagram: next.instagram,
+      twitter: next.twitter,
+      linkedin: next.linkedin,
+      website: next.website,
+      coverUrl,
+    });
+    if (details.error) return details.error;
+    pendingCover.current = null;
+    return null;
+  }
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (form.displayName.trim().length < 2 || usernameError) return;
+    const next = { ...form, displayName: form.displayName.trim(), username };
+
+    if (account) {
+      setSaving(true);
+      const error = await saveToServer(next, account);
+      setSaving(false);
+      if (error) return setSaveError(error);
+    } else {
+      saveProfile(next);
+    }
     setOpen(false);
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <button
           type="button"
@@ -75,10 +193,19 @@ export function EditProfileModal() {
             {/* Cover + avatar. The avatar overlaps the bottom edge of the cover photo, so it must
                 sit outside the cover's own overflow-hidden box — otherwise its lower half gets clipped. */}
             <div className="relative mb-14">
-              <div className="flex h-32 items-center justify-center overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-surface-overlay to-surface-raised">
+              <div className="relative flex h-32 items-center justify-center overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-surface-overlay to-surface-raised">
+                {form.cover && <Image src={form.cover} alt="" fill unoptimized className="object-cover" />}
+                <input
+                  ref={coverInput}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => handleImage(e, "cover")}
+                />
                 <button
                   type="button"
-                  className="inline-flex items-center gap-2 rounded-lg border border-border-subtle bg-background/75 px-3.5 py-2 text-xs font-bold text-foreground transition-colors hover:bg-background"
+                  onClick={() => coverInput.current?.click()}
+                  className="relative inline-flex items-center gap-2 rounded-lg border border-border-subtle bg-background/75 px-3.5 py-2 text-xs font-bold text-foreground transition-colors hover:bg-background"
                 >
                   <Camera size={14} className="text-gold" />
                   Change cover
@@ -86,10 +213,22 @@ export function EditProfileModal() {
               </div>
               <div className="absolute -bottom-[38px] left-6">
                 <div className="relative flex h-[92px] w-[92px] items-center justify-center rounded-2xl border-4 border-surface bg-gradient-to-br from-accent to-gold font-heading text-3xl font-extrabold text-background">
-                  AO
+                  {form.avatar ? (
+                    <Image src={form.avatar} alt="" fill unoptimized className="rounded-xl object-cover" />
+                  ) : (
+                    initialsFromName(form.displayName || "?")
+                  )}
+                  <input
+                    ref={avatarInput}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={(e) => handleImage(e, "avatar")}
+                  />
                   <button
                     type="button"
                     aria-label="Change avatar"
+                    onClick={() => avatarInput.current?.click()}
                     className="absolute -bottom-2 -right-2 flex h-[30px] w-[30px] items-center justify-center rounded-full border border-border bg-surface-raised text-gold transition-colors hover:bg-surface-overlay"
                   >
                     <Pencil size={13} />
@@ -98,36 +237,51 @@ export function EditProfileModal() {
               </div>
             </div>
 
+            {imageError && (
+              <p role="alert" className="-mt-8 mb-6 text-right text-xs text-red-400">
+                {imageError}
+              </p>
+            )}
+
             {/* Form grid */}
             <div className="grid gap-5 sm:grid-cols-2">
               <Field label="Display name">
                 <input
                   type="text"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
+                  value={form.displayName}
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  onChange={(e) => set("displayName", e.target.value)}
                   className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground outline-none transition focus:border-accent"
                 />
               </Field>
 
               <Field label="Username">
                 <div className="flex items-center rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold focus-within:border-accent">
-                  <span className="text-foreground-subtle">artspace.art/</span>
+                  <span className="text-foreground-subtle">@</span>
                   <input
                     type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
+                    value={form.username}
+                    maxLength={USERNAME_MAX + 1}
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-invalid={usernameError ? true : undefined}
+                    onChange={(e) => set("username", e.target.value)}
                     className="min-w-0 flex-1 bg-transparent text-foreground outline-none"
                   />
                 </div>
+                {usernameError && <p className="mt-1.5 text-xs font-medium normal-case text-red-400">{usernameError}</p>}
               </Field>
 
               <Field label="Primary discipline">
                 <div className="relative">
                   <select
-                    value={discipline}
-                    onChange={(e) => setDiscipline(e.target.value)}
+                    value={form.discipline}
+                    onChange={(e) => set("discipline", e.target.value)}
                     className="w-full appearance-none rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground outline-none transition focus:border-accent"
                   >
+                    {!form.discipline && <option value="">Choose a discipline</option>}
                     {disciplines.map((d) => (
                       <option key={d} value={d}>
                         {d}
@@ -144,8 +298,8 @@ export function EditProfileModal() {
               <Field label="Location">
                 <input
                   type="text"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
+                  value={form.location}
+                  onChange={(e) => set("location", e.target.value)}
                   className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground outline-none transition focus:border-accent"
                 />
               </Field>
@@ -154,13 +308,13 @@ export function EditProfileModal() {
                 <div className="mb-2 flex items-center justify-between">
                   <FieldLabel>Artist statement</FieldLabel>
                   <span className="text-xs font-medium text-foreground-subtle">
-                    {bio.length} / {MAX_BIO_LENGTH}
+                    {form.bio.length} / {MAX_BIO_LENGTH}
                   </span>
                 </div>
                 <textarea
-                  value={bio}
+                  value={form.bio}
                   maxLength={MAX_BIO_LENGTH}
-                  onChange={(e) => setBio(e.target.value)}
+                  onChange={(e) => set("bio", e.target.value)}
                   rows={4}
                   className="w-full resize-none rounded-xl border border-border bg-background px-4 py-3.5 text-sm leading-relaxed text-foreground outline-none transition focus:border-accent"
                 />
@@ -170,12 +324,12 @@ export function EditProfileModal() {
                 <FieldLabel className="mb-2.5 block">Availability</FieldLabel>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   {availabilityOptions.map((opt) => {
-                    const isActive = availability === opt.key;
+                    const isActive = form.availability === opt.key;
                     return (
                       <button
                         key={opt.key}
                         type="button"
-                        onClick={() => setAvailability(opt.key)}
+                        onClick={() => set("availability", opt.key as Availability)}
                         className={cn(
                           "flex flex-1 items-center gap-2.5 rounded-xl border px-3.5 py-3 text-left text-sm font-semibold transition-colors",
                           isActive
@@ -194,19 +348,25 @@ export function EditProfileModal() {
               <div className="sm:col-span-2">
                 <FieldLabel className="mb-2.5 block">Social links</FieldLabel>
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  <SocialField icon={Instagram} value={instagram} onChange={setInstagram} placeholder="Instagram" />
-                  <SocialField icon={Linkedin} value={linkedin} onChange={setLinkedin} placeholder="Add LinkedIn" />
-                  <SocialField icon={Twitter} value={twitter} onChange={setTwitter} placeholder="Add X / Twitter" />
-                  <SocialField icon={Globe} value={website} onChange={setWebsite} placeholder="Add website" />
+                  <SocialField icon={Instagram} value={form.instagram} onChange={(v) => set("instagram", v)} placeholder="Instagram" />
+                  <SocialField icon={Linkedin} value={form.linkedin} onChange={(v) => set("linkedin", v)} placeholder="Add LinkedIn" />
+                  <SocialField icon={Twitter} value={form.twitter} onChange={(v) => set("twitter", v)} placeholder="Add X / Twitter" />
+                  <SocialField icon={Globe} value={form.website} onChange={(v) => set("website", v)} placeholder="Add website" />
                 </div>
               </div>
             </div>
           </div>
 
           <DialogFooter>
-            <span className="hidden text-xs font-medium text-foreground-subtle sm:inline">
-              Changes are saved to your public profile.
-            </span>
+            {saveError ? (
+              <span role="alert" className="text-xs font-medium text-red-400">
+                {saveError}
+              </span>
+            ) : (
+              <span className="hidden text-xs font-medium text-foreground-subtle sm:inline">
+                Changes are saved to your public profile.
+              </span>
+            )}
             <div className="flex w-full items-center gap-2.5 sm:w-auto">
               <DialogClose asChild>
                 <button
@@ -218,9 +378,10 @@ export function EditProfileModal() {
               </DialogClose>
               <button
                 type="submit"
-                className="flex-1 rounded-xl bg-accent px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-accent-hover sm:flex-none"
+                disabled={saving || Boolean(usernameError)}
+                className="flex-1 rounded-xl bg-accent px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
               >
-                Save changes
+                {saving ? "Saving…" : "Save changes"}
               </button>
             </div>
           </DialogFooter>

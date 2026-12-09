@@ -2,11 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { FormEvent } from "react";
 import { Bell, Search, Upload, ShoppingBag, Palette, BarChart2, LogOut } from "lucide-react";
 import { useNotificationsStore } from "@/store/notifications.store";
 import { useCommissionsStore } from "@/store/commissions.store";
-import { useAuthStore } from "@/store/auth.store";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useHasMounted } from "@/hooks/use-has-mounted";
+import { useSignOut } from "@/hooks/use-sign-out";
+import { initialsFromName } from "@/lib/utils";
+import { Avatar } from "@/components/profile/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,29 +25,31 @@ const moreLinks = [
   { label: "Analytics", href: "/dashboard/analytics", icon: BarChart2 },
 ];
 
-interface TopbarProps {
-  artistName?: string;
-  artistInitials?: string;
-}
+/** Shown until the persisted session loads, and for the signed-out demo. */
+const DEMO_ARTIST_NAME = "Amara Okonkwo";
 
-export function Topbar({ artistName = "Amara Obi", artistInitials = "AO" }: TopbarProps) {
-  const router = useRouter();
+export function Topbar({ avatarUrl }: { avatarUrl: string | null }) {
   const hasMounted = useHasMounted();
+  const userName = useCurrentUser()?.name;
+  const artistName = (hasMounted && userName) || DEMO_ARTIST_NAME;
+  const artistInitials = initialsFromName(artistName);
   const unreadCount = useNotificationsStore((s) => s.unreadCount());
   const newCommissionsCount = useCommissionsStore((s) => s.newRequestsCount());
-  const clearAuth = useAuthStore((s) => s.clearAuth);
+  const handleLogout = useSignOut();
+  const router = useRouter();
 
-  function handleLogout() {
-    clearAuth();
-    router.push("/");
+  function handleSearch(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
+    router.push(q ? `/dashboard/marketplace?q=${encodeURIComponent(q)}` : "/dashboard/marketplace");
   }
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border bg-background/90 backdrop-blur-md px-4 lg:px-6">
       {/* Search */}
-      <div className="flex-1 max-w-sm">
+      <form className="flex-1 max-w-sm" role="search" onSubmit={handleSearch}>
         <label htmlFor="dashboard-search" className="sr-only">
-          Search
+          Search the marketplace
         </label>
         <div className="relative">
           <Search
@@ -52,12 +58,13 @@ export function Topbar({ artistName = "Amara Obi", artistInitials = "AO" }: Topb
           />
           <input
             id="dashboard-search"
+            name="q"
             type="search"
-            placeholder="Search..."
+            placeholder="Search works and artists…"
             className="w-full rounded-xl border border-border bg-surface py-2 pl-9 pr-4 text-sm text-foreground placeholder-foreground-subtle outline-none transition focus:border-accent"
           />
         </div>
-      </div>
+      </form>
 
       <div className="ml-auto flex items-center gap-3">
         {/* Upload CTA */}
@@ -93,7 +100,11 @@ export function Topbar({ artistName = "Amara Obi", artistInitials = "AO" }: Topb
                 className="relative flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-accent/20 text-xs font-bold text-accent transition-colors hover:bg-accent/30"
                 title={artistName}
               >
-                {artistInitials}
+                {avatarUrl ? (
+                  <Avatar name={artistName} url={avatarUrl} sizes="36px" className="h-9 w-9 rounded-xl" />
+                ) : (
+                  artistInitials
+                )}
                 {hasMounted && newCommissionsCount > 0 && (
                   <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-background bg-accent px-1 font-heading text-[10px] font-extrabold text-white">
                     {newCommissionsCount}

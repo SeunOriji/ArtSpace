@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
-import { Plus, ShieldCheck, X } from "lucide-react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Check, ChevronLeft, Plus, ShieldCheck, X } from "lucide-react";
 import {
   Dialog,
   DialogClose,
@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import { cn, createId, formatNaira } from "@/lib/utils";
 import {
   useCommissionsStore,
   DEPOSIT_OPTIONS,
@@ -21,10 +21,6 @@ import {
 } from "@/store/commissions.store";
 
 const SKETCH_STAGE_OPTIONS = ["3–5 days", "1 week", "1–2 weeks", "2–3 weeks"];
-
-function formatNaira(amount: number): string {
-  return `₦${Math.round(amount).toLocaleString("en-NG")}`;
-}
 
 function guessTotalPrice(budgetLabel: string): number {
   const numbers = budgetLabel.match(/[\d,]+/g)?.map((n) => Number(n.replace(/,/g, ""))) ?? [];
@@ -55,21 +51,52 @@ export function SendQuoteModal({
   onOpenChange: (open: boolean) => void;
 }) {
   const sendQuote = useCommissionsStore((s) => s.sendQuote);
+  const saveQuoteDraft = useCommissionsStore((s) => s.saveQuoteDraft);
+  // Start from an unsent draft, or the quote already sent when changing it.
+  const savedDraft = useCommissionsStore((s) => s.quoteDrafts[request.id]);
+  const draft = savedDraft ?? request.quote;
   const defaultDepositPercent = useCommissionsStore((s) => s.settings.depositPercent);
   const firstName = request.clientName.split(" ")[0];
 
   const initialTotal = guessTotalPrice(request.budgetLabel);
 
-  const [title, setTitle] = useState("");
-  const [totalPrice, setTotalPrice] = useState(initialTotal);
-  const [deliveryDate, setDeliveryDate] = useState("");
-  const [depositPercent, setDepositPercent] = useState(defaultDepositPercent);
-  const [milestones, setMilestones] = useState<QuoteMilestone[]>(() =>
-    buildDefaultMilestones(initialTotal, defaultDepositPercent)
+  const [title, setTitle] = useState(draft?.title ?? "");
+  const [totalPrice, setTotalPrice] = useState(draft?.totalPrice ?? initialTotal);
+  const [deliveryDate, setDeliveryDate] = useState(draft?.deliveryDate ?? "");
+  const [depositPercent, setDepositPercent] = useState(draft?.depositPercent ?? defaultDepositPercent);
+  const [milestones, setMilestones] = useState<QuoteMilestone[]>(
+    () => draft?.milestones ?? buildDefaultMilestones(initialTotal, defaultDepositPercent)
   );
-  const [revisionsIncluded, setRevisionsIncluded] = useState(1);
-  const [sketchStageLabel, setSketchStageLabel] = useState(SKETCH_STAGE_OPTIONS[1]);
-  const [noteToBuyer, setNoteToBuyer] = useState("");
+  const [revisionsIncluded, setRevisionsIncluded] = useState(draft?.revisionsIncluded ?? 1);
+  const [sketchStageLabel, setSketchStageLabel] = useState(draft?.sketchStageLabel ?? SKETCH_STAGE_OPTIONS[1]);
+  const [noteToBuyer, setNoteToBuyer] = useState(draft?.noteToBuyer ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+  const [draftSaved, setDraftSaved] = useState(false);
+
+  useEffect(() => {
+    if (!draftSaved) return;
+    const t = setTimeout(() => setDraftSaved(false), 2000);
+    return () => clearTimeout(t);
+  }, [draftSaved]);
+
+  function currentQuote(): CommissionQuote {
+    return {
+      title: title.trim() || `Commission for ${request.clientName}`,
+      totalPrice,
+      deliveryDate,
+      depositPercent,
+      milestones,
+      revisionsIncluded,
+      sketchStageLabel,
+      noteToBuyer,
+    };
+  }
+
+  function handleSaveDraft() {
+    saveQuoteDraft(request.id, currentQuote());
+    setDraftSaved(true);
+  }
 
   const depositNow = Math.round((totalPrice * depositPercent) / 100);
   const platformFee = Math.round(totalPrice * 0.1);
@@ -80,26 +107,30 @@ export function SendQuoteModal({
   }
 
   function addMilestone() {
-    setMilestones((list) => [...list, { id: `ms-${Date.now()}`, label: "New milestone", amount: 0 }]);
+    setMilestones((list) => [...list, { id: createId(), label: "New milestone", amount: 0 }]);
   }
 
   function removeMilestone(id: string) {
     setMilestones((list) => list.filter((m) => m.id !== id));
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  const [sending, setSending] = useState(false);
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const quote: CommissionQuote = {
-      title: title.trim() || `Commission for ${request.clientName}`,
-      totalPrice,
-      deliveryDate,
-      depositPercent,
-      milestones,
-      revisionsIncluded,
-      sketchStageLabel,
-      noteToBuyer,
-    };
-    sendQuote(request.id, quote);
+    if (!deliveryDate) return setError("Pick a delivery date.");
+    if (totalPrice <= 0) return setError("Enter a total price above ₦0.");
+    const milestoneSum = milestones.reduce((sum, m) => sum + m.amount, 0);
+    if (milestoneSum !== totalPrice) {
+      return setError(
+        `Milestones add up to ${formatNaira(milestoneSum)}, but the total price is ${formatNaira(totalPrice)}. Make them match.`
+      );
+    }
+    setError(null);
+    setSending(true);
+    const problem = await sendQuote(request.id, currentQuote());
+    setSending(false);
+    if (problem) return setError(problem);
     onOpenChange(false);
   }
 
@@ -114,6 +145,13 @@ export function SendQuoteModal({
             </DialogDescription>
           </DialogHeader>
 
+          {previewing ? (
+            <BuyerPreview
+              quote={currentQuote()}
+              buyerFirstName={firstName}
+              onBack={() => setPreviewing(false)}
+            />
+          ) : (
           <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 overflow-y-auto px-6 py-6 sm:px-7 lg:grid-cols-[1fr_260px]">
             {/* Form */}
             <div className="flex flex-col gap-5">
@@ -155,6 +193,7 @@ export function SendQuoteModal({
                 <Field label="Delivery date">
                   <input
                     type="date"
+                    required
                     value={deliveryDate}
                     onChange={(e) => setDeliveryDate(e.target.value)}
                     className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground outline-none transition focus:border-accent"
@@ -304,25 +343,35 @@ export function SendQuoteModal({
               <div className="flex items-start gap-2.5 rounded-2xl border border-border bg-background p-4">
                 <ShieldCheck size={16} className="mt-0.5 flex-shrink-0 text-accent" />
                 <p className="text-xs leading-relaxed text-foreground-muted">
-                  Funds are held in escrow and released to you as each milestone is approved.
+                  Online payment isn&apos;t switched on yet, so agree how the buyer pays in Messages.
                 </p>
               </div>
 
               <button
                 type="button"
+                onClick={() => setPreviewing(true)}
                 className="text-left text-xs font-bold text-foreground-muted transition-colors hover:text-foreground"
               >
                 Preview as buyer
               </button>
             </div>
           </div>
+          )}
+
+          {error && (
+            <p role="alert" className="mx-6 mb-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400 sm:mx-7">
+              {error}
+            </p>
+          )}
 
           <DialogFooter>
             <button
               type="button"
-              className="text-xs font-bold text-foreground-muted transition-colors hover:text-foreground"
+              onClick={handleSaveDraft}
+              className="flex items-center gap-1.5 text-xs font-bold text-foreground-muted transition-colors hover:text-foreground"
             >
-              Save as draft
+              {draftSaved && <Check size={13} className="text-emerald-400" />}
+              {draftSaved ? "Draft saved" : draft ? "Update draft" : "Save as draft"}
             </button>
             <div className="flex items-center gap-2.5">
               <DialogClose asChild>
@@ -335,9 +384,10 @@ export function SendQuoteModal({
               </DialogClose>
               <button
                 type="submit"
-                className="rounded-xl bg-accent px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-accent-hover"
+                disabled={sending}
+                className="rounded-xl bg-accent px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
               >
-                Send quote to {firstName}
+                {sending ? "Sending…" : `Send quote to ${firstName}`}
               </button>
             </div>
           </DialogFooter>
@@ -365,6 +415,77 @@ function SummaryRow({ label, value, muted }: { label: string; value: string; mut
     <div className="flex items-center justify-between">
       <span className="text-foreground-muted">{label}</span>
       <span className={cn("font-semibold", muted ? "text-foreground-subtle" : "text-foreground")}>{value}</span>
+    </div>
+  );
+}
+
+/** What the collector sees when the quote arrives in their My Commissions page. */
+function BuyerPreview({
+  quote,
+  buyerFirstName,
+  onBack,
+}: {
+  quote: CommissionQuote;
+  buyerFirstName: string;
+  onBack: () => void;
+}) {
+  const deposit = Math.round((quote.totalPrice * quote.depositPercent) / 100);
+  const delivery = quote.deliveryDate
+    ? new Date(quote.deliveryDate).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+    : "Not set";
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 sm:px-7">
+      <button
+        type="button"
+        onClick={onBack}
+        className="mb-4 flex items-center gap-1 text-xs font-bold text-foreground-muted transition-colors hover:text-foreground"
+      >
+        <ChevronLeft size={14} />
+        Back to editing
+      </button>
+      <p className="mb-3 text-xs text-foreground-subtle">
+        This is how {buyerFirstName} will see your quote. Nothing has been sent.
+      </p>
+      <div className="rounded-2xl border border-border bg-surface p-5">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="font-heading text-base font-bold text-foreground">{quote.title}</p>
+            <p className="mt-0.5 text-xs text-foreground-subtle">Quote from you</p>
+          </div>
+          <p className="flex-shrink-0 font-heading text-lg font-extrabold text-accent">{formatNaira(quote.totalPrice)}</p>
+        </div>
+        {quote.noteToBuyer.trim() && (
+          <p className="mt-4 text-sm leading-relaxed text-foreground-muted">{quote.noteToBuyer}</p>
+        )}
+        <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            ["Deposit now", `${formatNaira(deposit)} (${quote.depositPercent}%)`],
+            ["Due on approval", formatNaira(quote.totalPrice - deposit)],
+            ["Delivery by", delivery],
+            ["Revisions", `${quote.revisionsIncluded} included`],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-xl bg-background p-3">
+              <dt className="text-[11px] text-foreground-subtle">{label}</dt>
+              <dd className="mt-0.5 text-sm font-bold text-foreground">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <ol className="mt-4 flex flex-col gap-2">
+          {quote.milestones.map((m) => (
+            <li key={m.id} className="flex items-center justify-between text-sm">
+              <span className="text-foreground-muted">{m.label}</span>
+              <span className="font-bold text-foreground">{formatNaira(m.amount)}</span>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-5 flex gap-2.5">
+          <span className="rounded-xl border border-border px-4 py-2.5 text-sm font-bold text-foreground-muted">Decline</span>
+          <span className="rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white">
+            Accept and pay {formatNaira(deposit)}
+          </span>
+        </div>
+      </div>
     </div>
   );
 }

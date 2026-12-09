@@ -1,0 +1,11 @@
+import type { Metadata } from "next";
+import { SettingsView } from "@/components/dashboard/settings/settings-view";
+
+export const metadata: Metadata = {
+  title: "Settings",
+  description: "Your account, payouts, commission availability and notifications.",
+};
+
+export default function SettingsPage() {
+  return <SettingsView />;
+}

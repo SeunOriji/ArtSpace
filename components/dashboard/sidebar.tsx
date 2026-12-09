@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Bell,
   Home,
@@ -10,6 +10,7 @@ import {
   Rss,
   MessageCircle,
   Palette,
+  Receipt,
   CalendarDays,
   BarChart2,
   Zap,
@@ -19,8 +20,8 @@ import { cn } from "@/lib/utils";
 import { useNotificationsStore } from "@/store/notifications.store";
 import { useCommissionsStore } from "@/store/commissions.store";
 import { useMessagesStore } from "@/store/messages.store";
-import { useAuthStore } from "@/store/auth.store";
 import { useHasMounted } from "@/hooks/use-has-mounted";
+import { useSignOut } from "@/hooks/use-sign-out";
 
 const navItems = [
   { label: "Home", href: "/dashboard", icon: Home },
@@ -29,6 +30,7 @@ const navItems = [
   { label: "Feed", href: "/dashboard/feed", icon: Rss },
   { label: "Messages", href: "/dashboard/messages", icon: MessageCircle },
   { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
+  { label: "Sales", href: "/dashboard/sales", icon: Receipt },
   { label: "Commissions", href: "/dashboard/commissions", icon: Palette },
   { label: "Events", href: "/dashboard/events", icon: CalendarDays },
   { label: "Analytics", href: "/dashboard/analytics", icon: BarChart2 },
@@ -36,17 +38,11 @@ const navItems = [
 
 export function Sidebar() {
   const pathname = usePathname();
-  const router = useRouter();
   const hasMounted = useHasMounted();
   const unreadCount = useNotificationsStore((s) => s.unreadCount());
   const newCommissionsCount = useCommissionsStore((s) => s.newRequestsCount());
   const unreadMessagesCount = useMessagesStore((s) => s.totalUnreadCount());
-  const clearAuth = useAuthStore((s) => s.clearAuth);
-
-  function handleLogout() {
-    clearAuth();
-    router.push("/");
-  }
+  const handleLogout = useSignOut();
 
   return (
     <aside className="hidden lg:flex h-screen w-[236px] flex-col border-r border-border bg-surface">

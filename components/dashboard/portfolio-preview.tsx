@@ -1,48 +1,37 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { artworks as allArtworks } from "@/lib/artworks";
-import { ArtworkThumbnail } from "@/components/artwork-lightbox";
+import type { HomeWork } from "@/lib/artist-home";
 
-const artworks = [
-  {
-    id: "1",
-    label: "Work 01",
-    image: allArtworks[20]?.image,
-    imageLarge: allArtworks[20]?.imageLarge,
-  },
-];
+const SLOTS = 4;
 
-const totalSlots = 4;
-
-export function PortfolioPreview() {
+export function PortfolioPreview({ works, total }: { works: HomeWork[]; total: number }) {
   return (
     <div className="rounded-2xl border border-border bg-surface p-5">
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="font-heading text-base font-bold text-foreground">My portfolio</h2>
+        <h2 className="font-heading text-base font-bold text-foreground">
+          My portfolio{total > 0 && <span className="ml-2 text-sm font-semibold text-foreground-subtle">{total}</span>}
+        </h2>
         <Link href="/dashboard/portfolio" className="text-xs font-medium text-accent hover:underline">
           View all
         </Link>
       </div>
 
       <div className="grid grid-cols-4 gap-2.5">
-        {artworks.map((art) => (
-          <div
-            key={art.id}
+        {works.map((w) => (
+          <Link
+            key={w.id}
+            href={w.href}
             className="relative aspect-square overflow-hidden rounded-xl bg-gradient-to-br from-surface-overlay to-surface-raised"
           >
-            {art.image && (
-              <ArtworkThumbnail
-                artwork={{ id: art.id, image: art.image, imageLarge: art.imageLarge ?? art.image, title: art.label }}
-                sizes="120px"
-              />
-            )}
-            <div className="pointer-events-none absolute inset-0 flex items-end bg-gradient-to-t from-background/70 to-transparent p-2">
-              <span className="text-[10px] font-semibold text-foreground">{art.label}</span>
-            </div>
-          </div>
+            <Image src={w.image} alt={w.title} fill sizes="120px" className="object-cover" />
+            <span className="pointer-events-none absolute inset-0 flex items-end bg-gradient-to-t from-background/70 to-transparent p-2">
+              <span className="truncate text-[10px] font-semibold text-foreground">{w.title}</span>
+            </span>
+          </Link>
         ))}
 
-        {Array.from({ length: totalSlots - artworks.length }).map((_, i) => (
+        {Array.from({ length: Math.max(0, SLOTS - works.length) }).map((_, i) => (
           <Link
             key={i}
             href="/dashboard/portfolio"

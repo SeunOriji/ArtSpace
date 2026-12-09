@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Plus, X } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, createId } from "@/lib/utils";
 import {
   useCommissionsStore,
   COMMISSION_TYPES,
@@ -41,7 +41,17 @@ export function CommissionSettingsView() {
   const updateSettings = useCommissionsStore((s) => s.updateSettings);
   const router = useRouter();
 
+  const loaded = useCommissionsStore((s) => s.loaded);
+
   const [draft, setDraft] = useState<CommissionSettings>(storeSettings);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Once the saved settings arrive from the server, start editing from them.
+  const [seenLoaded, setSeenLoaded] = useState(loaded);
+  if (loaded !== seenLoaded) {
+    setSeenLoaded(loaded);
+    if (loaded) setDraft(storeSettings);
+  }
 
   function patch(partial: Partial<CommissionSettings>) {
     setDraft((d) => ({ ...d, ...partial }));
@@ -57,7 +67,7 @@ export function CommissionSettingsView() {
   function addTier() {
     setDraft((d) => ({
       ...d,
-      tiers: [...d.tiers, { id: `tier-${Date.now()}`, label: "New tier", sizeLabel: "Describe size", fromPrice: 0 }],
+      tiers: [...d.tiers, { id: createId(), label: "New tier", sizeLabel: "Describe size", fromPrice: 0 }],
     }));
   }
 
@@ -72,8 +82,12 @@ export function CommissionSettingsView() {
     }));
   }
 
-  function handleSave() {
-    updateSettings(draft);
+  async function handleSave() {
+    setSaving(true);
+    setError(null);
+    const problem = await updateSettings(draft);
+    setSaving(false);
+    if (problem) return setError(problem);
     router.push("/dashboard/commissions");
   }
 
@@ -179,7 +193,7 @@ export function CommissionSettingsView() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="rounded-2xl border border-border-subtle bg-surface p-5">
             <p className="font-heading text-base font-bold text-foreground">Upfront deposit</p>
-            <p className="mt-0.5 text-xs text-foreground-muted">Held in escrow to secure a slot.</p>
+            <p className="mt-0.5 text-xs text-foreground-muted">Paid before work starts, to secure a slot.</p>
             <div className="mt-4 flex gap-2">
               {DEPOSIT_OPTIONS.map((pct) => (
                 <button
@@ -289,7 +303,13 @@ export function CommissionSettingsView() {
       </div>
 
       <div className="sticky bottom-0 mt-6 flex flex-col gap-3 border-t border-border bg-background/95 py-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-foreground-subtle">Changes apply to new requests only.</p>
+        {error ? (
+          <p role="alert" className="text-xs text-red-400">
+            {error}
+          </p>
+        ) : (
+          <p className="text-xs text-foreground-subtle">Changes apply to new requests only.</p>
+        )}
         <div className="flex gap-2.5">
           <button
             type="button"
@@ -301,9 +321,10 @@ export function CommissionSettingsView() {
           <button
             type="button"
             onClick={handleSave}
-            className="flex-1 rounded-xl bg-accent px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover sm:flex-none"
+            disabled={saving || !loaded}
+            className="flex-1 rounded-xl bg-accent px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-hover disabled:opacity-60 sm:flex-none"
           >
-            Save settings
+            {saving ? "Saving…" : "Save settings"}
           </button>
         </div>
       </div>

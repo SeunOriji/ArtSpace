@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Check, Copy, Facebook, Flag, Heart, MessageCircle, MoreVertical, Share2 } from "lucide-react";
-import { cn, formatNumber } from "@/lib/utils";
+import { Check, Copy, ExternalLink, Facebook, Flag, Heart, MessageCircle, MoreVertical, Pencil, Share2, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { deleteArtwork } from "@/app/actions/artworks";
+import { cn, formatNairaShort, formatNumber } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,7 +17,7 @@ import { ArtworkThumbnail } from "@/components/artwork-lightbox";
 import { useInteractionsStore, type WorkComment } from "@/store/interactions.store";
 import { WorkCommentsModal } from "./work-comments-modal";
 
-export type WorkStatus = "for-sale" | "sold" | "draft" | "commission";
+export type WorkStatus = "for-sale" | "showcase" | "sold" | "draft" | "commission";
 
 export interface Work {
   id: string;
@@ -27,20 +29,21 @@ export interface Work {
   limited?: { sold: number; total: number };
   likes?: number;
   comments?: WorkComment[];
+  /** Comments stored on the server, for real works. */
+  commentCount?: number;
   image?: string;
   imageLarge?: string;
+  /** The signed-in artist's own saved work: shows Edit and Delete, and links to its page. */
+  own?: boolean;
 }
 
 const badgeText: Record<WorkStatus, string> = {
   "for-sale": "For sale",
+  showcase: "Not for sale",
   sold: "Sold",
   draft: "Draft",
   commission: "Commission",
 };
-
-function formatNGN(n: number) {
-  return n >= 1_000_000 ? `₦${(n / 1_000_000).toFixed(1)}M` : `₦${Math.round(n / 1000)}k`;
-}
 
 export function WorkCard({ work }: { work: Work }) {
   const isDraft = work.status === "draft";
@@ -56,17 +59,29 @@ export function WorkCard({ work }: { work: Work }) {
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleting, startDelete] = useTransition();
+  const router = useRouter();
+
+  function handleDelete() {
+    startDelete(async () => {
+      const result = await deleteArtwork(work.id);
+      if (result.error) setDeleteError(result.error);
+      else router.refresh();
+    });
+  }
 
   const likeCount = (work.likes ?? 0) + (liked ? 1 : 0);
-  const commentCount = (work.comments?.length ?? 0) + storedCommentCount;
+  const commentCount = work.commentCount ?? (work.comments?.length ?? 0) + storedCommentCount;
 
-  const shareUrl =
-    typeof window !== "undefined" ? `${window.location.origin}/dashboard/portfolio` : "/dashboard/portfolio";
+  // Read at click time (not during render) so server and client markup can't differ.
+  const shareUrl = () => `${window.location.origin}${work.own ? `/works/${work.id}` : "/dashboard/portfolio"}`;
   const shareText = `${work.title} on ArtSpace`;
 
   async function handleCopyLink() {
     try {
-      await navigator.clipboard.writeText(shareUrl);
+      await navigator.clipboard.writeText(shareUrl());
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -94,6 +109,32 @@ export function WorkCard({ work }: { work: Work }) {
         )}
         {isSold && <div className="pointer-events-none absolute inset-0 bg-background/50" />}
 
+        {confirmingDelete && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/90 p-4 text-center">
+            <p className="text-sm font-bold text-foreground">Delete “{work.title}”?</p>
+            <p className="text-xs text-foreground-muted">This removes the work and its photos. It can&apos;t be undone.</p>
+            {deleteError && <p role="alert" className="text-xs text-red-400">{deleteError}</p>}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDelete}
+                className="rounded-lg bg-red-500/20 px-3 py-1.5 text-xs font-bold text-red-300 transition-colors hover:bg-red-500/30 disabled:opacity-60"
+              >
+                {deleting ? "Deleting…" : "Delete"}
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setConfirmingDelete(false)}
+                className="rounded-lg border border-border px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-surface-raised"
+              >
+                Keep
+              </button>
+            </div>
+          </div>
+        )}
+
         <span
           className={`pointer-events-none absolute left-2.5 top-2.5 rounded-full border border-border-subtle bg-background/85 px-2.5 py-1 text-[10px] font-bold ${
             work.limited
@@ -110,7 +151,7 @@ export function WorkCard({ work }: { work: Work }) {
           {badge}
         </span>
 
-        {!isDraft && (
+        {(work.own || !isDraft) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
@@ -122,10 +163,37 @@ export function WorkCard({ work }: { work: Work }) {
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem disabled={reported} destructive onClick={() => reportWork(work.id)}>
-                <Flag size={14} />
-                {reported ? "Reported — thanks" : "Report artwork"}
-              </DropdownMenuItem>
+              {work.own ? (
+                <>
+                  {!isDraft && (
+                    <DropdownMenuItem asChild>
+                      <Link href={`/works/${work.id}`}>
+                        <ExternalLink size={14} />
+                        View work page
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  {!isSold && (
+                    <DropdownMenuItem asChild>
+                      <Link href={`/dashboard/portfolio/${work.id}/edit`}>
+                        <Pencil size={14} />
+                        Edit
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  {!isSold && (
+                    <DropdownMenuItem destructive onClick={() => setConfirmingDelete(true)}>
+                      <Trash2 size={14} />
+                      Delete
+                    </DropdownMenuItem>
+                  )}
+                </>
+              ) : (
+                <DropdownMenuItem disabled={reported} destructive onClick={() => reportWork(work.id)}>
+                  <Flag size={14} />
+                  {reported ? "Reported — thanks" : "Report artwork"}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -174,7 +242,7 @@ export function WorkCard({ work }: { work: Work }) {
               <DropdownMenuItem
                 onClick={() =>
                   openShareWindow(
-                    `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`
+                    `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl())}`
                   )
                 }
               >
@@ -183,7 +251,7 @@ export function WorkCard({ work }: { work: Work }) {
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() =>
-                  openShareWindow(`https://api.whatsapp.com/send?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`)
+                  openShareWindow(`https://api.whatsapp.com/send?text=${encodeURIComponent(`${shareText} ${shareUrl()}`)}`)
                 }
               >
                 <span className="flex h-3.5 w-3.5 items-center justify-center text-[11px] font-black">W</span>
@@ -191,7 +259,7 @@ export function WorkCard({ work }: { work: Work }) {
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() =>
-                  openShareWindow(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`)
+                  openShareWindow(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl())}`)
                 }
               >
                 <Facebook size={14} />
@@ -202,7 +270,7 @@ export function WorkCard({ work }: { work: Work }) {
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => {
-                      navigator.share?.({ title: shareText, url: shareUrl }).catch(() => {});
+                      navigator.share?.({ title: shareText, url: shareUrl() }).catch(() => {});
                       setShareOpen(false);
                     }}
                   >
@@ -224,7 +292,7 @@ export function WorkCard({ work }: { work: Work }) {
 
         {isDraft ? (
           <Link
-            href="/dashboard/portfolio/new"
+            href={work.own ? `/dashboard/portfolio/${work.id}/edit` : "/dashboard/portfolio/new"}
             className="flex-shrink-0 rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-bold text-foreground transition-colors hover:bg-surface-raised"
           >
             Finish
@@ -237,7 +305,7 @@ export function WorkCard({ work }: { work: Work }) {
               }`}
             >
               {work.priceLabel ? `${work.priceLabel} ` : ""}
-              {formatNGN(work.price)}
+              {formatNairaShort(work.price)}
             </p>
           )
         )}

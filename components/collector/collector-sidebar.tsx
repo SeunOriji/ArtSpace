@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Bookmark,
   CalendarDays,
@@ -12,11 +12,15 @@ import {
   Palette,
   ShoppingBag,
   Sparkles,
+  UserRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Avatar } from "@/components/profile/avatar";
 import { useMessagesStore } from "@/store/messages.store";
-import { useAuthStore } from "@/store/auth.store";
 import { useHasMounted } from "@/hooks/use-has-mounted";
+import { useSignOut } from "@/hooks/use-sign-out";
+import { useCollection } from "@/hooks/use-collection";
+import { useCurrentUser } from "@/hooks/use-current-user";
 
 export const collectorNavItems = [
   { label: "Discover", href: "/collector", icon: Compass },
@@ -27,19 +31,17 @@ export const collectorNavItems = [
   { label: "Saved", href: "/collector/saved", icon: Bookmark },
   { label: "My Collection", href: "/collector/collection", icon: LayoutGrid },
   { label: "My Commissions", href: "/collector/commissions", icon: Palette },
+  { label: "My Profile", href: "/collector/profile", icon: UserRound },
 ];
 
-export function CollectorSidebar() {
+export function CollectorSidebar({ avatarUrl }: { avatarUrl: string | null }) {
   const pathname = usePathname();
-  const router = useRouter();
   const hasMounted = useHasMounted();
   const unreadMessagesCount = useMessagesStore((s) => s.totalUnreadCount());
-  const clearAuth = useAuthStore((s) => s.clearAuth);
-
-  function handleLogout() {
-    clearAuth();
-    router.push("/");
-  }
+  const handleLogout = useSignOut();
+  const userName = useCurrentUser()?.name;
+  const collection = useCollection();
+  const collectorName = (hasMounted && userName) || "Chidi Eze";
 
   return (
     <aside className="hidden h-screen w-[236px] flex-shrink-0 flex-col border-r border-border bg-surface lg:flex">
@@ -85,15 +87,23 @@ export function CollectorSidebar() {
 
       {/* Profile */}
       <div className="p-3">
-        <div className="flex items-center gap-3 rounded-2xl bg-surface-raised p-3">
-          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-surface-overlay font-heading text-xs font-extrabold text-gold">
-            CE
-          </span>
+        <Link
+          href="/collector/profile"
+          className="flex items-center gap-3 rounded-2xl bg-surface-raised p-3 transition-colors hover:bg-surface-overlay"
+        >
+          <Avatar
+            name={collectorName}
+            url={avatarUrl}
+            sizes="36px"
+            className="h-9 w-9 rounded-full bg-surface-overlay font-heading text-xs font-extrabold text-gold"
+          />
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-foreground">Chidi Eze</p>
-            <p className="truncate text-xs text-foreground-subtle">Collector · 6 works</p>
+            <p className="truncate text-sm font-bold text-foreground">{collectorName}</p>
+            <p className="truncate text-xs text-foreground-subtle">
+              Collector · {collection.length} {collection.length === 1 ? "work" : "works"}
+            </p>
           </div>
-        </div>
+        </Link>
       </div>
 
       {/* Log out */}

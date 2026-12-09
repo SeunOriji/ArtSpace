@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatNaira } from "@/lib/utils";
 
 const plans = [
   {
@@ -58,10 +58,6 @@ const plans = [
   },
 ];
 
-function formatNGN(n: number) {
-  return `₦${n.toLocaleString("en-NG")}`;
-}
-
 export function Pricing() {
   return (
     <section className="px-4 py-20 sm:px-6 lg:px-8 lg:py-28" id="pricing">
@@ -98,7 +94,7 @@ export function Pricing() {
                 <p className="mt-1 text-sm text-foreground-muted">{plan.description}</p>
                 <div className="mt-4">
                   <span className="font-heading text-3xl font-extrabold text-foreground">
-                    {plan.price === 0 ? "Free" : formatNGN(plan.price)}
+                    {plan.price === 0 ? "Free" : formatNaira(plan.price)}
                   </span>
                   {plan.price > 0 && (
                     <span className="ml-1 text-sm text-foreground-subtle">/{plan.period}</span>

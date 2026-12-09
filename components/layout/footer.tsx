@@ -5,18 +5,16 @@ const footerLinks = {
     { label: "Discover", href: "/discover" },
     { label: "Marketplace", href: "/marketplace" },
     { label: "Events", href: "/events" },
-    { label: "Drop Alerts", href: "/drops" },
+    { label: "Drops", href: "/collector/drops" },
   ],
   "For Artists": [
     { label: "Apply to join", href: "/sign-up" },
     { label: "Pricing", href: "/pricing" },
-    { label: "Artist Rooms", href: "/artists" },
-    { label: "Commission Flow", href: "/commissions" },
+    { label: "Why ArtSpace", href: "/artists" },
+    { label: "How commissions work", href: "/artists#commissions" },
   ],
   Company: [
     { label: "About", href: "/about" },
-    { label: "Blog", href: "/blog" },
-    { label: "Careers", href: "/careers" },
     { label: "Contact", href: "/contact" },
   ],
 };
