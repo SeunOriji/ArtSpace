@@ -6,6 +6,7 @@ import { asUser } from "@/lib/db";
 import { ensureCurrentProfile } from "@/lib/profiles";
 import { getArtwork, MEDIUMS, type Medium, type ProcessShot } from "@/lib/artworks-db";
 import { isOwnUpload } from "@/lib/uploads";
+import { notifyAfter, workPublished } from "@/lib/notify";
 
 export interface ArtworkInput {
   title: string;
@@ -105,10 +106,12 @@ export async function saveArtwork(input: ArtworkInput, publish: boolean, id?: st
   const shots = JSON.stringify(w.processShots);
 
   let savedId: string;
+  let newlyListed = publish;
   if (id) {
     const existing = await getArtwork(id, profile.userId);
     if (!existing || existing.artistId !== profile.userId) return { error: "That work wasn't found." };
     if (existing.status === "sold") return { error: "Sold works can't be changed." };
+    newlyListed = publish && existing.status === "draft";
     const [rows] = await asUser(profile.userId, (sql) => [
       sql`update artworks set
             status = ${status}, title = ${w.title}, description = ${w.description}, medium = ${w.medium},
@@ -140,6 +143,8 @@ export async function saveArtwork(input: ArtworkInput, publish: boolean, id?: st
   }
 
   revalidateWorkPages(profile.username, savedId);
+  // Followers hear about a work once, the first time it's listed.
+  if (newlyListed) notifyAfter(() => workPublished(savedId));
   return { id: savedId };
 }
 

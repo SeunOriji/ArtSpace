@@ -110,12 +110,14 @@ export async function getArtworksByArtist(artistId: string, viewerId: string | n
 }
 
 /** Newest published works from every artist, for the marketplace and Discover. */
-export async function getPublishedArtworks(viewerId: string | null, limit = 60) {
+/** The newest published works, from everyone or only from `artistIds`. */
+export async function getPublishedArtworks(viewerId: string | null, limit = 60, artistIds?: string[]) {
   const [rows] = await asViewer(viewerId, (sql) => [
     sql.query(
       `select ${COLUMNS} from artworks a join profiles p on p.user_id = a.artist_id
-       where a.status <> 'draft' order by a.published_at desc limit $1`,
-      [limit]
+       where a.status <> 'draft' and ($2::text[] is null or a.artist_id = any($2::text[]))
+       order by a.published_at desc limit $1`,
+      [limit, artistIds ?? null]
     ),
   ]);
   return rows.map(toArtwork);

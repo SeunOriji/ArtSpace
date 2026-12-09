@@ -382,3 +382,45 @@ export async function verificationDecided(artistId: string, verified: boolean, n
 export async function queueDueReminders(): Promise<number> {
   return 0;
 }
+
+// Following -------------------------------------------------------------------
+
+/** Someone followed an artist. Only the first time, so unfollowing and following again doesn't email twice. */
+export async function followed(artistId: string, followerId: string): Promise<Ids> {
+  const [p] = (await db()`select username from profiles where user_id = ${followerId}`) as Row[];
+  const name = await nameOf(followerId);
+  return [
+    await queueEmail(artistId, "follow", `follow:${artistId}:${followerId}`, {
+      subject: `${name} followed you on ArtSpace`,
+      heading: `${name} is following you`,
+      paragraphs: ["They'll see your new works on their Discover page, and can get an email when you publish one."],
+      action: { label: "See their profile", href: `/u/${p?.username ?? ""}` },
+      setting: "follows",
+      settingsHref: ARTIST_SETTINGS,
+    }),
+  ];
+}
+
+/** An artist published a work for the first time: tell their followers. */
+export async function workPublished(workId: string): Promise<Ids> {
+  const [w] = (await db()`select id, title, artist_id, published_at from artworks where id = ${workId} and status <> 'draft'`) as Row[];
+  if (!w) return [];
+  const artist = await nameOf(w.artist_id as string);
+  const followers = (await db()`select follower_id from follows where artist_id = ${w.artist_id as string}
+                                order by created_at limit 2000`) as Row[];
+  const out: Ids = [];
+  for (const f of followers) {
+    const to = f.follower_id as string;
+    out.push(
+      await queueEmail(to, "new-work", `new-work:${workId}:${to}`, {
+        subject: `New from ${artist}: ${w.title}`,
+        heading: `${artist} published ${w.title}`,
+        paragraphs: [`A new work from ${artist}, an artist you follow on ArtSpace.`],
+        action: { label: "See the work", href: `/works/${workId}` },
+        setting: "follows",
+        settingsHref: await settingsFor(to),
+      })
+    );
+  }
+  return out;
+}

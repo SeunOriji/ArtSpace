@@ -13,6 +13,8 @@ import { RequestCommissionButton } from "@/components/profile/request-commission
 import { getCommissionSettingsFor } from "@/app/actions/commissions";
 import { WorksGrid } from "@/components/profile/works-grid";
 import { getArtworksByArtist } from "@/lib/artworks-db";
+import { getFollowState } from "@/lib/follows";
+import { FollowButton } from "@/components/follow/follow-button";
 
 type Props = { params: Promise<{ username: string }> };
 
@@ -44,6 +46,7 @@ export default async function PublicProfilePage({ params }: Props) {
   // Artists take commissions unless they've switched them off.
   const commissionSettings = profile.role === "artist" ? await getCommissionSettingsFor(profile.userId) : null;
   const takesCommissions = profile.role === "artist" && (commissionSettings?.isOpen ?? true);
+  const follow = profile.role === "artist" ? await getFollowState(profile.userId, userId) : null;
 
   const buttonClass =
     "inline-flex items-center gap-2 rounded-xl border border-border px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-raised";
@@ -56,6 +59,7 @@ export default async function PublicProfilePage({ params }: Props) {
           profile={profile}
           postCount={posts.length}
           verified={profile.role === "artist" && (await isVerifiedArtist(profile.userId))}
+          followers={follow?.followers}
           actions={
             <>
               {isOwner && (
@@ -63,6 +67,14 @@ export default async function PublicProfilePage({ params }: Props) {
                   <Pencil size={15} className="text-gold" />
                   Edit your profile
                 </Link>
+              )}
+              {!isOwner && follow && (
+                <FollowButton
+                  username={profile.username}
+                  following={follow.following}
+                  signedIn={Boolean(userId)}
+                  className={buttonClass}
+                />
               )}
               {!isOwner && (
                 <Link

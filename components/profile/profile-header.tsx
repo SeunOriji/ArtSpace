@@ -20,10 +20,13 @@ export function ProfileHeader({
   actions,
   photoControl,
   verified = false,
+  followers,
 }: {
   profile: Profile;
   /** Staff have checked this artist's identity and studio. */
   verified?: boolean;
+  /** Artists only: how many people follow them. */
+  followers?: number;
   postCount: number;
   actions?: ReactNode;
   /** Replaces the plain photo, on the owner's own page, with one they can change. */
@@ -80,6 +83,12 @@ export function ProfileHeader({
             <dd className="font-semibold text-foreground">{postCount}</dd>
             <dt className="text-foreground-subtle">{postCount === 1 ? "post" : "posts"}</dt>
           </div>
+          {followers !== undefined && (
+            <div className="flex gap-1.5">
+              <dd className="font-semibold text-foreground">{followers}</dd>
+              <dt className="text-foreground-subtle">{followers === 1 ? "follower" : "followers"}</dt>
+            </div>
+          )}
           {profile.role === "artist" && (
             <div className="flex items-center gap-1.5">
               <span className={`h-2 w-2 rounded-full ${availability[profile.availability].dot}`} />
