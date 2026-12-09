@@ -136,7 +136,7 @@ export async function placeOrder(input: {
   if (code && rate === undefined) return { ok: false, error: "That promo code isn't valid." };
 
   const works = (await db().query(
-    `select a.id, a.artist_id, a.title, a.medium, a.materials, a.price, a.image_url, a.status, a.for_sale,
+    `select a.id, a.artist_id, a.title, a.medium, a.materials, a.price, a.image_url, a.status, a.for_sale, a.release_at,
             a.edition_size, a.editions_sold, coalesce(nullif(p.display_name, ''), p.username) as artist_name
      from artworks a join profiles p on p.user_id = a.artist_id where a.id = any($1::uuid[])`,
     [ids]
@@ -147,6 +147,8 @@ export async function placeOrder(input: {
     if (w.status !== "published" || !w.for_sale || w.price === null || left < 1)
       return { ok: false, error: `${w.title} is no longer for sale. Remove it and try again.` };
     if (w.artist_id === userId) return { ok: false, error: `${w.title} is your own work.` };
+    if (w.release_at && new Date(w.release_at as string).getTime() > Date.now())
+      return { ok: false, error: `${w.title} isn't released yet. Remove it and try again once it drops.` };
   }
 
   const byArtist = new Map<string, Row[]>();

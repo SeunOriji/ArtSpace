@@ -38,6 +38,8 @@ export interface ArtworkRecord {
   craftVideoUrl: string | null;
   createdAt: string;
   publishedAt: string | null;
+  /** For a timed drop: when it can first be bought. */
+  releaseAt: string | null;
   /** From the artist's profile. */
   artistName: string;
   artistUsername: string;
@@ -70,6 +72,7 @@ function toArtwork(r: Row): ArtworkRecord {
     craftVideoUrl: (r.craft_video_url as string | null) ?? null,
     createdAt: new Date(r.created_at as string).toISOString(),
     publishedAt: r.published_at ? new Date(r.published_at as string).toISOString() : null,
+    releaseAt: r.release_at ? new Date(r.release_at as string).toISOString() : null,
     artistName: (r.display_name as string) || (r.username as string),
     artistUsername: r.username as string,
     artistLocation: (r.location as string) ?? "",
@@ -82,7 +85,7 @@ function toArtwork(r: Row): ArtworkRecord {
 // Columns visitors may read (row-level security picks the rows).
 const COLUMNS = `a.id, a.artist_id, a.status, a.title, a.description, a.medium, a.materials, a.year,
   a.dimensions, a.edition_size, a.editions_sold, a.for_sale, a.price, a.image_url, a.process_shots,
-  a.craft_video_url, a.created_at, a.published_at, p.display_name, p.username, p.location,
+  a.craft_video_url, a.created_at, a.published_at, a.release_at, p.display_name, p.username, p.location,
   (select count(*) from work_likes l where l.work_id = a.id) as like_count,
   (select count(*) from work_comments c where c.work_id = a.id) as comment_count,
   exists (select 1 from work_likes l where l.work_id = a.id

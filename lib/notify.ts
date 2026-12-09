@@ -378,9 +378,31 @@ export async function verificationDecided(artistId: string, verified: boolean, n
 
 // Reminders -------------------------------------------------------------------
 
-/** Queues reminders that have come due. Filled in with timed drops. */
+/**
+ * Timed drops that have been released: email everyone who asked for a reminder, once.
+ * Run by the email schedule every 15 minutes, so a reminder arrives within about half an hour.
+ */
 export async function queueDueReminders(): Promise<number> {
-  return 0;
+  const sql = db();
+  // Claim the due reminders first, so two runs can't both send them.
+  const due = (await sql`
+    update drop_reminders r set notified_at = now()
+    from artworks a
+    where a.id = r.work_id and r.notified_at is null and a.release_at <= now() and a.status = 'published'
+    returning r.user_id, r.work_id, a.title, a.artist_id, a.edition_size, a.editions_sold`) as Row[];
+  for (const r of due) {
+    const artist = await nameOf(r.artist_id as string);
+    const left = Number(r.edition_size) - Number(r.editions_sold);
+    await queueEmail(r.user_id as string, "drop-live", `drop-live:${r.work_id}:${r.user_id}`, {
+      subject: `${r.title} is out now`,
+      heading: `${r.title} by ${artist} is out`,
+      paragraphs: [
+        `The drop you asked about is on sale now. ${left > 0 ? `${left} of ${r.edition_size} editions are left.` : "Every edition has already been claimed."}`,
+      ],
+      action: { label: "See the drop", href: `/works/${r.work_id}` },
+    });
+  }
+  return due.length;
 }
 
 // Following -------------------------------------------------------------------
