@@ -11,9 +11,19 @@ import { Avatar } from "@/components/profile/avatar";
 import { AddToCartButton } from "@/components/works/add-to-cart-button";
 import { WorkActions } from "@/components/works/work-actions";
 import { editionLabel, getArtwork, MEDIUMS } from "@/lib/artworks-db";
-import { getProfileById } from "@/lib/profiles";
-import { toListing } from "@/lib/listings";
+import { getProfileById, isVerifiedArtist } from "@/lib/profiles";
+import { isUpcoming, toListing } from "@/lib/listings";
 import { formatNaira } from "@/lib/utils";
+
+// Shown on the server, so the time zone is fixed: most ArtSpace artists and buyers are in Nigeria.
+const releaseFormat = new Intl.DateTimeFormat("en-GB", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Africa/Lagos",
+});
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -38,6 +48,8 @@ export default async function WorkPage({ params }: Props) {
   const artist = await getProfileById(work.artistId);
   const isOwner = userId === work.artistId;
   const listing = toListing(work);
+  const verified = await isVerifiedArtist(work.artistId);
+  const upcoming = isUpcoming(work);
   const soldOut = work.status === "sold" || (work.editionSize !== null && work.editionsSold >= work.editionSize);
 
   const details = [
@@ -85,7 +97,7 @@ export default async function WorkPage({ params }: Props) {
                   <span>
                     <span className="flex items-center gap-1 text-sm font-bold text-foreground">
                       {work.artistName}
-                      <BadgeCheck size={14} className="text-gold" />
+                      {verified && <BadgeCheck size={14} className="text-gold" aria-label="Verified artist" />}
                     </span>
                     <span className="block text-xs text-foreground-subtle">
                       {[`@${artist.username}`, artist.location].filter(Boolean).join(", ")}
@@ -99,8 +111,20 @@ export default async function WorkPage({ params }: Props) {
               <div className="rounded-2xl border border-border bg-surface p-5">
                 <p className="font-heading text-3xl font-extrabold text-accent">{formatNaira(work.price)}</p>
                 <p className="mt-1 text-sm text-foreground-muted">
-                  {soldOut ? "Sold" : "Paid into escrow and released to the artist when you confirm delivery."}
+                  {soldOut
+                    ? "Sold"
+                    : upcoming
+                      ? `A timed drop. It goes on sale ${releaseFormat.format(new Date(work.releaseAt!))} (Lagos time). Get a reminder on the Drops page.`
+                      : "Paid into escrow and released to the artist when you confirm delivery."}
                 </p>
+                {upcoming && !isOwner && (
+                  <Link
+                    href="/collector/drops"
+                    className="mt-4 inline-flex rounded-xl border border-border px-4 py-2.5 text-sm font-bold text-foreground hover:bg-surface-raised"
+                  >
+                    Remind me when it drops
+                  </Link>
+                )}
                 {listing && !isOwner && (
                   <div className="mt-4">
                     <AddToCartButton listing={listing} />

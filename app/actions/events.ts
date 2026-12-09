@@ -4,6 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { asUser } from "@/lib/db";
 import { ensureCurrentProfile } from "@/lib/profiles";
+import { eventCancelled, notifyAfter } from "@/lib/notify";
 import { isOwnUpload } from "@/lib/uploads";
 
 type Result = { ok: true; id?: string } | { ok: false; error: string };
@@ -94,6 +95,7 @@ export async function setEventStatus(eventId: string, status: "published" | "can
     return { ok: false, error: "Add a venue or streaming link before publishing." };
   }
   refresh();
+  if (status === "cancelled") notifyAfter(() => eventCancelled(eventId));
   return { ok: true };
 }
 

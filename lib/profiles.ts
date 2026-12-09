@@ -69,6 +69,12 @@ export const getProfileByUsername = cache(async (username: string) => {
   return rows[0] ? toProfile(rows[0]) : null;
 });
 
+/** Whether staff have verified this artist. */
+export const isVerifiedArtist = cache(async (userId: string) => {
+  const [r] = await db()`select is_verified(${userId}) as v`;
+  return r?.v === true;
+});
+
 export const getProfileById = cache(async (userId: string) => {
   const rows = await db()`select * from profiles where user_id = ${userId}`;
   return rows[0] ? toProfile(rows[0]) : null;

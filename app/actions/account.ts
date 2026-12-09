@@ -170,7 +170,7 @@ export async function markNotificationsRead(): Promise<void> {
 
 // Settings --------------------------------------------------------------------
 
-export type NotificationKey = "sales" | "commissions" | "comments" | "events";
+export type NotificationKey = "sales" | "commissions" | "comments" | "events" | "messages" | "follows";
 export type PayoutProvider = "paystack" | "stripe";
 
 export interface AccountSettings {
@@ -181,7 +181,7 @@ export interface AccountSettings {
 
 // A "use server" file may only export async functions, so this stays private.
 const DEFAULT_SETTINGS: AccountSettings = {
-  notifications: { sales: true, commissions: true, comments: true, events: false },
+  notifications: { sales: true, commissions: true, comments: true, events: true, messages: true, follows: true },
   payoutProvider: null,
   payoutCurrency: "NGN",
 };
@@ -193,7 +193,9 @@ function cleanSettings(s: Partial<AccountSettings> | null | undefined): AccountS
       sales: n.sales !== false,
       commissions: n.commissions !== false,
       comments: n.comments !== false,
-      events: n.events === true,
+      events: n.events !== false,
+      messages: n.messages !== false,
+      follows: n.follows !== false,
     },
     payoutProvider: s?.payoutProvider === "paystack" || s?.payoutProvider === "stripe" ? s.payoutProvider : null,
     payoutCurrency: s?.payoutCurrency === "USD" || s?.payoutCurrency === "GBP" ? s.payoutCurrency : "NGN",

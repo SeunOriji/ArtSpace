@@ -4,6 +4,9 @@ import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { asUser, db } from "@/lib/db";
 import { ensureCurrentProfile } from "@/lib/profiles";
+import { commissionChanged, commissionRequested, notifyAfter } from "@/lib/notify";
+
+type Notice = Parameters<typeof commissionChanged>[2];
 import type { CommissionSettings } from "@/store/commissions.store";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -158,15 +161,19 @@ export async function requestCommission(input: CommissionRequestInput): Promise<
   const settings = artist.commission_settings as CommissionSettings | null;
   if (settings && !settings.isOpen) return { ok: false, error: "This artist isn't taking commissions right now." };
 
+  let newId: string;
   try {
-    await asUser(userId, (sql) => [
+    const [rows] = await asUser(userId, (sql) => [
       sql`insert into commissions (artist_id, collector_id, title, brief, budget_min, budget_max, needed_by)
-          values (${artist.user_id as string}, ${userId}, ${title}, ${brief}, ${min}, ${max}, ${input.neededBy || null})`,
+          values (${artist.user_id as string}, ${userId}, ${title}, ${brief}, ${min}, ${max}, ${input.neededBy || null})
+          returning id`,
     ]);
+    newId = (rows as Row[])[0].id as string;
   } catch {
     return { ok: false, error: "Couldn't send the request. Try again." };
   }
   refresh();
+  notifyAfter(() => commissionRequested(newId, userId));
   return { ok: true };
 }
 
@@ -187,7 +194,7 @@ function checkQuote(q: QuoteInput): string | null {
 }
 
 /** Runs one guarded update as the signed-in person; fails if nothing matched. */
-async function guarded(text: string, params: unknown[], failure: string): Promise<Result> {
+async function guarded(text: string, params: unknown[], failure: string, notice?: Notice): Promise<Result> {
   const { userId } = await auth();
   if (!userId) return { ok: false, error: "Sign in first." };
   if (!UUID.test(params[0] as string)) return { ok: false, error: "That commission doesn't exist." };
@@ -198,6 +205,7 @@ async function guarded(text: string, params: unknown[], failure: string): Promis
     return { ok: false, error: failure };
   }
   refresh();
+  if (notice) notifyAfter(() => commissionChanged(params[0] as string, userId, notice));
   return { ok: true };
 }
 
@@ -218,7 +226,8 @@ export async function sendQuote(id: string, quote: QuoteInput): Promise<Result> 
     `update commissions set status = 'quoted', quote = $2::jsonb, quoted_at = now(), updated_at = now()
      where id = $1 and artist_id = $3 and status in ('requested', 'quoted') returning id`,
     [id, JSON.stringify(clean)],
-    "This request can't be quoted any more."
+    "This request can't be quoted any more.",
+    "quoted"
   );
 }
 
@@ -227,7 +236,8 @@ export async function declineRequest(id: string): Promise<Result> {
     `update commissions set status = 'declined', updated_at = now()
      where id = $1 and artist_id = $2 and status in ('requested', 'quoted') returning id`,
     [id],
-    "This request can't be declined any more."
+    "This request can't be declined any more.",
+    "declined"
   );
 }
 
@@ -236,7 +246,8 @@ export async function withdrawRequest(id: string): Promise<Result> {
     `update commissions set status = 'withdrawn', updated_at = now()
      where id = $1 and collector_id = $2 and status = 'requested' returning id`,
     [id],
-    "This request can't be withdrawn any more."
+    "This request can't be withdrawn any more.",
+    "withdrawn"
   );
 }
 
@@ -248,7 +259,8 @@ export async function respondToQuote(id: string, accept: boolean): Promise<Resul
       : `update commissions set status = 'declined', updated_at = now()
          where id = $1 and collector_id = $2 and status = 'quoted' returning id`,
     [id],
-    "This quote can't be answered any more."
+    "This quote can't be answered any more.",
+    accept ? "accepted" : "quote-declined"
   );
 }
 
@@ -267,7 +279,8 @@ export async function advanceCommission(id: string, fromStage: number): Promise<
     `update commissions set ${next}, updated_at = now()
      where id = $1 and ${who} = $3 and status = 'active' and stage = $2 returning id`,
     [id, fromStage],
-    "This step has already been done, or isn't yours to do."
+    "This step has already been done, or isn't yours to do.",
+    "stage"
   );
 }
 

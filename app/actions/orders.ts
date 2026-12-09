@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { randomBytes } from "node:crypto";
 import { asUser, db } from "@/lib/db";
 import { ensureCurrentProfile } from "@/lib/profiles";
+import { booked, newOrders, notifyAfter, orderChanged } from "@/lib/notify";
 import { MEDIUMS, editionLabel, type Medium } from "@/lib/artworks-db";
 import { PROMO_CODES, SHIPPING_PER_ITEM } from "@/lib/pricing";
 
@@ -135,7 +136,7 @@ export async function placeOrder(input: {
   if (code && rate === undefined) return { ok: false, error: "That promo code isn't valid." };
 
   const works = (await db().query(
-    `select a.id, a.artist_id, a.title, a.medium, a.materials, a.price, a.image_url, a.status, a.for_sale,
+    `select a.id, a.artist_id, a.title, a.medium, a.materials, a.price, a.image_url, a.status, a.for_sale, a.release_at,
             a.edition_size, a.editions_sold, coalesce(nullif(p.display_name, ''), p.username) as artist_name
      from artworks a join profiles p on p.user_id = a.artist_id where a.id = any($1::uuid[])`,
     [ids]
@@ -146,6 +147,8 @@ export async function placeOrder(input: {
     if (w.status !== "published" || !w.for_sale || w.price === null || left < 1)
       return { ok: false, error: `${w.title} is no longer for sale. Remove it and try again.` };
     if (w.artist_id === userId) return { ok: false, error: `${w.title} is your own work.` };
+    if (w.release_at && new Date(w.release_at as string).getTime() > Date.now())
+      return { ok: false, error: `${w.title} isn't released yet. Remove it and try again once it drops.` };
   }
 
   const byArtist = new Map<string, Row[]>();
@@ -179,6 +182,7 @@ export async function placeOrder(input: {
     return { ok: false, error: "Couldn't place the order. Try again." };
   }
   refresh();
+  notifyAfter(() => newOrders(placed.map((p) => p.number)));
   return { ok: true, orders: placed };
 }
 
@@ -193,6 +197,7 @@ async function guarded(text: string, id: string, failure: string): Promise<Resul
     return { ok: false, error: failure };
   }
   refresh();
+  notifyAfter(() => orderChanged(id, userId));
   return { ok: true };
 }
 
@@ -231,6 +236,7 @@ export async function confirmPayment(orderId: string): Promise<Result> {
   }
   refresh();
   revalidatePath("/dashboard/portfolio");
+  notifyAfter(() => orderChanged(orderId, userId));
   return { ok: true };
 }
 
@@ -298,6 +304,7 @@ export async function bookEvent(eventId: string, quantity: number, tier = ""): P
     sql`insert into event_bookings (user_id, event_id, quantity, tier) values (${userId}, ${eventId}, ${quantity}, ${tier})
         on conflict (user_id, event_id) do update set quantity = excluded.quantity, tier = excluded.tier`,
   ]);
+  notifyAfter(() => booked(eventId, userId));
   return { ok: true };
 }
 

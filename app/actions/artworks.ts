@@ -6,6 +6,7 @@ import { asUser } from "@/lib/db";
 import { ensureCurrentProfile } from "@/lib/profiles";
 import { getArtwork, MEDIUMS, type Medium, type ProcessShot } from "@/lib/artworks-db";
 import { isOwnUpload } from "@/lib/uploads";
+import { notifyAfter, workPublished } from "@/lib/notify";
 
 export interface ArtworkInput {
   title: string;
@@ -20,6 +21,8 @@ export interface ArtworkInput {
   imageUrl: string;
   processShots: ProcessShot[];
   craftVideoUrl: string | null;
+  /** For an edition: when it goes on sale, as an ISO time. Null to sell it straight away. */
+  releaseAt?: string | null;
 }
 
 export type SaveResult = { error: string } | { id: string };
@@ -74,6 +77,16 @@ function validate(input: ArtworkInput, userId: string, publish: boolean): { erro
     if (!craftVideoUrl) return { error: "Add a Proof-of-Craft video to list this work for sale." };
   }
 
+  let releaseAt: string | null = null;
+  if (input.releaseAt) {
+    const t = new Date(String(input.releaseAt)).getTime();
+    if (Number.isNaN(t)) return { error: "Pick a release date and time." };
+    if (editionSize === null || !forSale) return { error: "Only editions for sale can have a release time." };
+    if (t > Date.now() + 365 * 24 * 60 * 60 * 1000) return { error: "Pick a release within the next year." };
+    // A time in the past just means it's on sale already.
+    releaseAt = t > Date.now() ? new Date(t).toISOString() : null;
+  }
+
   return {
     value: {
       title,
@@ -88,6 +101,7 @@ function validate(input: ArtworkInput, userId: string, publish: boolean): { erro
       imageUrl: input.imageUrl,
       processShots,
       craftVideoUrl,
+      releaseAt,
     },
   };
 }
@@ -105,16 +119,18 @@ export async function saveArtwork(input: ArtworkInput, publish: boolean, id?: st
   const shots = JSON.stringify(w.processShots);
 
   let savedId: string;
+  let newlyListed = publish;
   if (id) {
     const existing = await getArtwork(id, profile.userId);
     if (!existing || existing.artistId !== profile.userId) return { error: "That work wasn't found." };
     if (existing.status === "sold") return { error: "Sold works can't be changed." };
+    newlyListed = publish && existing.status === "draft";
     const [rows] = await asUser(profile.userId, (sql) => [
       sql`update artworks set
             status = ${status}, title = ${w.title}, description = ${w.description}, medium = ${w.medium},
             materials = ${w.materials}, year = ${w.year}, dimensions = ${w.dimensions}, edition_size = ${w.editionSize},
             for_sale = ${w.forSale}, price = ${w.price}, image_url = ${w.imageUrl}, process_shots = ${shots}::jsonb,
-            craft_video_url = ${w.craftVideoUrl}, updated_at = now(),
+            craft_video_url = ${w.craftVideoUrl}, release_at = ${w.releaseAt ?? null}, updated_at = now(),
             published_at = case when ${publish} then coalesce(published_at, now()) else null end
           where id = ${id} and artist_id = ${profile.userId}
           returning id`,
@@ -130,16 +146,18 @@ export async function saveArtwork(input: ArtworkInput, publish: boolean, id?: st
   } else {
     const [rows] = await asUser(profile.userId, (sql) => [
       sql`insert into artworks (artist_id, status, title, description, medium, materials, year, dimensions,
-            edition_size, for_sale, price, image_url, process_shots, craft_video_url, published_at)
+            edition_size, for_sale, price, image_url, process_shots, craft_video_url, published_at, release_at)
           values (${profile.userId}, ${status}, ${w.title}, ${w.description}, ${w.medium}, ${w.materials}, ${w.year},
             ${w.dimensions}, ${w.editionSize}, ${w.forSale}, ${w.price}, ${w.imageUrl}, ${shots}::jsonb,
-            ${w.craftVideoUrl}, ${publish ? new Date().toISOString() : null})
+            ${w.craftVideoUrl}, ${publish ? new Date().toISOString() : null}, ${w.releaseAt ?? null})
           returning id`,
     ]);
     savedId = rows[0].id as string;
   }
 
   revalidateWorkPages(profile.username, savedId);
+  // Followers hear about a work once, the first time it's listed.
+  if (newlyListed) notifyAfter(() => workPublished(savedId));
   return { id: savedId };
 }
 

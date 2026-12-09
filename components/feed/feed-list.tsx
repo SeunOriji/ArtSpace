@@ -147,3 +147,33 @@ export function SuggestedArtists({ artists }: { artists: SuggestedArtist[] }) {
     </div>
   );
 }
+
+/** "Everyone" and "Following" above a feed. The choice is in the URL, so it survives reloads and links. */
+export function FeedTabs({ base, following }: { base: string; following: boolean }) {
+  const tab = (active: boolean) =>
+    `rounded-full px-4 py-1.5 text-sm font-bold transition-colors ${
+      active ? "bg-accent text-white" : "text-foreground-muted hover:bg-surface-raised hover:text-foreground"
+    }`;
+  return (
+    <nav aria-label="Whose posts to show" className="mb-5 flex gap-2">
+      <Link href={base} aria-current={!following ? "page" : undefined} className={tab(!following)}>
+        Everyone
+      </Link>
+      <Link href={`${base}?feed=following`} aria-current={following ? "page" : undefined} className={tab(following)}>
+        Following
+      </Link>
+    </nav>
+  );
+}
+
+/** What the Following tab shows before someone follows anyone. */
+export function FollowingEmpty() {
+  return (
+    <>
+      <p className="font-heading text-lg font-bold text-foreground">Follow artists to fill this feed</p>
+      <p className="mx-auto mt-1.5 max-w-sm text-sm text-foreground-muted">
+        Open an artist&apos;s profile and press Follow. Their new works and posts will show up here.
+      </p>
+    </>
+  );
+}

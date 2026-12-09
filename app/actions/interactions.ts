@@ -4,6 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { asUser, asViewer } from "@/lib/db";
 import { ensureCurrentProfile } from "@/lib/profiles";
+import { commented, notifyAfter } from "@/lib/notify";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -125,6 +126,7 @@ export async function addComment(
     return { ok: false, error: "Comments are closed on this work." };
   }
   revalidatePath(`/works/${workId}`);
+  notifyAfter(() => commented(workId, userId));
   const all = await getComments(workId);
   const mine = all.filter((c) => c.authorId === userId).at(-1);
   return mine ? { ok: true, comment: mine } : { ok: false, error: "Couldn't post the comment." };

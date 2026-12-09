@@ -61,6 +61,9 @@ export function UploadWorkForm({ userId, initial }: { userId: string; initial?: 
   const [forSale, setForSale] = useState(initial?.forSale ?? true);
   const [price, setPrice] = useState(initial?.price ? String(initial.price) : "");
   const [note, setNote] = useState(initial?.description ?? "");
+  // A timed drop: the edition is listed now but can only be bought from this time (the artist's local time).
+  const [timed, setTimed] = useState(() => Boolean(initial?.releaseAt && new Date(initial.releaseAt).getTime() > Date.now()));
+  const [releaseLocal, setReleaseLocal] = useState(initial?.releaseAt ? toLocalInput(initial.releaseAt) : "");
 
   const [photo, setPhoto] = useState<Photo | null>(
     initial ? { id: "main", label: "", preview: initial.imageUrl, url: initial.imageUrl } : null
@@ -142,6 +145,7 @@ export function UploadWorkForm({ userId, initial }: { userId: string; initial?: 
     setVideo({ name: file.name, size: file.size, file });
   }
 
+  const releasing = isEdition && forSale && timed;
   const yearNumber = Number(year);
   const thisYear = new Date().getFullYear();
   const detailsProblem = !photo
@@ -154,7 +158,11 @@ export function UploadWorkForm({ userId, initial }: { userId: string; initial?: 
           ? `Enter a year between 1900 and ${thisYear}.`
           : isEdition && !(Number(editionSize) >= 2 && Number(editionSize) <= 1000)
             ? "An edition is between 2 and 1,000 copies."
-            : null;
+            : releasing && !releaseLocal
+              ? "Pick when the drop goes on sale, or turn off the timed drop."
+              : null;
+  // Checked when saving, since "the future" moves on while the form is open.
+  const releaseInPast = () => releasing && !(new Date(releaseLocal).getTime() > Date.now());
 
   // A Proof-of-Craft video is how buyers know a work is genuinely the artist's own,
   // so it's required once the work can be bought.
@@ -170,13 +178,16 @@ export function UploadWorkForm({ userId, initial }: { userId: string; initial?: 
 
   function handleContinue() {
     if (detailsProblem) return setSaveError(detailsProblem);
+    if (releaseInPast()) return setSaveError("Pick a release time in the future, or turn off the timed drop.");
     setSaveError(null);
     setStep(2);
   }
 
   async function handleSave(publish: boolean) {
     if (saving || !photo) return;
-    const problem = publish ? publishProblem : detailsProblem;
+    const problem =
+      (publish ? publishProblem : detailsProblem) ??
+      (releaseInPast() ? "Pick a release time in the future, or turn off the timed drop." : null);
     if (problem) {
       setSaveError(problem);
       if (detailsProblem) setStep(1);
@@ -217,6 +228,7 @@ export function UploadWorkForm({ userId, initial }: { userId: string; initial?: 
         imageUrl,
         processShots,
         craftVideoUrl,
+        releaseAt: releasing && releaseLocal ? new Date(releaseLocal).toISOString() : null,
       };
       const result = await saveArtwork(input, publish, initial?.id);
       if ("error" in result) {
@@ -437,6 +449,37 @@ export function UploadWorkForm({ userId, initial }: { userId: string; initial?: 
                     className="w-24 rounded-xl border border-border bg-background px-3 py-2 text-sm font-semibold text-foreground outline-none focus:border-accent"
                   />
                 </label>
+              )}
+              {isEdition && forSale && (
+                <div className="mt-4 rounded-xl border border-border bg-surface p-4">
+                  <label className="flex cursor-pointer items-start gap-3 text-sm text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={timed}
+                      onChange={(e) => setTimed(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-accent"
+                    />
+                    <span>
+                      <span className="font-bold">Release it as a timed drop</span>
+                      <span className="mt-0.5 block text-foreground-muted">
+                        Collectors see it under Coming soon on Drops and can ask for an email. It can only be bought from the
+                        time you set.
+                      </span>
+                    </span>
+                  </label>
+                  {timed && (
+                    <label className="mt-3 flex flex-wrap items-center gap-3 text-sm font-medium text-foreground-muted">
+                      Goes on sale
+                      <input
+                        type="datetime-local"
+                        value={releaseLocal}
+                        min={toLocalInput(new Date().toISOString())}
+                        onChange={(e) => setReleaseLocal(e.target.value)}
+                        className="rounded-xl border border-border bg-background px-3 py-2 text-sm font-semibold text-foreground outline-none focus:border-accent [color-scheme:dark]"
+                      />
+                    </label>
+                  )}
+                </div>
               )}
             </div>
           </div>
@@ -720,4 +763,11 @@ function SalePanel({
       )}
     </div>
   );
+}
+
+/** An ISO time as the value of a datetime-local input, in the browser's time zone. */
+function toLocalInput(iso: string) {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

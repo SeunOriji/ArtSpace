@@ -34,13 +34,18 @@ function author(r: Row): FeedAuthor {
   };
 }
 
-/** Everyone's newest published works and posts, newest first. */
-export async function getFeed(viewerId: string | null, limit = 40): Promise<FeedItem[]> {
+/**
+ * The newest published works and posts, newest first: everyone's, or with `only`, just those
+ * people's (the artists someone follows).
+ */
+export async function getFeed(viewerId: string | null, limit = 40, only?: string[]): Promise<FeedItem[]> {
   const sql = db();
+  if (only && only.length === 0) return [];
   const [works, posts] = await Promise.all([
-    getPublishedArtworks(viewerId, limit),
+    getPublishedArtworks(viewerId, limit, only),
     sql`select p.id, p.author_id, p.body, p.image_url, p.created_at, a.username, a.display_name, a.avatar_url, a.role
         from posts p join profiles a on a.user_id = p.author_id
+        where ${only ?? null}::text[] is null or p.author_id = any(${only ?? null}::text[])
         order by p.created_at desc limit ${limit}` as Promise<Row[]>,
   ]);
 

@@ -3,6 +3,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { asUser, db } from "@/lib/db";
 import { ensureCurrentProfile } from "@/lib/profiles";
+import { messaged, notifyAfter } from "@/lib/notify";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -167,6 +168,7 @@ export async function sendMessage(
           on conflict (conversation_id, user_id) do update set last_read_at = now()`,
     ]);
     const row = (rows as Row[])[0];
+    notifyAfter(() => messaged(conversationId, userId));
     const all = sharedWorkId ? await getMessages(conversationId) : null;
     return {
       ok: true,

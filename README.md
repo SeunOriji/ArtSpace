@@ -145,7 +145,7 @@ Every change below is its own commit on the `cleanup/review-fixes` branch.
 - `profiles` grants columns one by one, so private ones (`settings`) stay hidden. A new profiles column needs its own `grant select`.
 - Each table's rules were tested with temporary accounts, which were then deleted.
 
-**What's stored** (migrations `001`–`013`)
+**What's stored** (migrations `001`–`016`)
 - **Profiles and posts:** usernames, display names, bios, photos, artist details and posts. Anyone's profile and posts are public at `/u/<username>`.
 - **Artworks:** drafts are private; a work for sale needs a price and a Proof-of-Craft video. Each published work has a page at `/works/<id>`.
 - **Likes, saves, comments and reports** on works. Saves are private; the comment's author or the artist can delete a comment.
@@ -154,14 +154,17 @@ Every change below is its own commit on the `cleanup/review-fixes` branch.
 - **Orders:** checkout makes one order per artist, priced on the server with promo codes from `lib/pricing.ts`. The artist confirms payment, ships, and the buyer confirms delivery. Editions sold are counted, and a sold work can't be paid for twice.
 - **Events:** artists host exhibitions, fairs, workshops and talks, listed at once or kept as drafts, with an optional banner, ticket tiers and capacity. Collectors RSVP or reserve a tier, up to the capacity. An online event's link is shown only to the host and people who booked.
 - **Notifications:** built from the activity itself (likes, comments, sales, order updates, commission requests and quotes), with a read marker.
-- **Settings:** notification choices and payout preference.
-- **Verification:** ID and studio photo in the private Blob store, plus a work with a Proof-of-Craft video. Requests are saved as "in review".
+- **Settings:** email choices and payout preference. Artists set them at `/dashboard/settings`, collectors at `/collector/settings`.
+- **Timed drops:** an artist can give an edition for sale a release time. Until then it shows under Coming soon on Drops with a countdown, can't be added to an order (checked on the server), and collectors can ask to be emailed. The email schedule sends those reminders once the drop is out, within about half an hour.
+- **Following:** anyone signed in can follow an artist from their profile, which shows the follower count. Discover and the artist Feed have Everyone and Following tabs. Artists are emailed when someone first follows them, and followers when an artist they follow first lists a work.
+- **Emails:** each email is first written to `email_outbox`, then sent after the response through Resend (`lib/email.ts`, with the notices in `lib/notify.ts`). People get emails for new orders, payment, shipping, delivery and cancellation; commission requests, quotes and each step; comments on their work; messages (at most once an hour per conversation); event bookings and cancellations; and verification decisions. Each person's settings are respected, and the same notice is never queued twice. Every 15 minutes `/api/cron/email` (a Vercel Schedule in `vercel.json`) retries anything that failed, up to 5 tries.
+- **Verification:** ID and studio photo in the private Blob store, plus a work with a Proof-of-Craft video. Staff review requests at `/staff/verification`: they see the documents (streamed from the private store to staff only, never cached) and the video, then verify or reject with a note the artist sees. Verified artists get a badge on their profile and events, and an email either way. Staff are the Clerk user ids in `STAFF_USER_IDS` (comma-separated), plus anyone with the admin role; everyone else gets a 404.
 
 **Pages built from real data**
 - Artist home: setup steps, the last 7 days' likes, comments, orders and earnings, the latest works and recent activity.
 - Analytics: likes, comments, works sold and revenue for 7, 30 or 90 days or all time, compared with the period before, plus a CSV or PDF export.
-- Discover and the artist Feed: everyone's newest published works and posts, and the artists with the most published work.
-- Marketplace (both areas), Saved, Collection, Sales, Drops (limited editions on sale now), Events, Messages, Commissions and Notifications.
+- Discover and the artist Feed: the newest published works and posts from everyone, or only from artists you follow, and the artists with the most published work.
+- Marketplace (both areas), Saved, Collection, Sales, Drops (limited editions on sale now, and timed drops coming soon), Events, Messages, Commissions and Notifications.
 
 **Files**
 - Photos upload from the browser straight to the public Blob store, using a short-lived token from `/api/uploads/image`. Only images under 8 MB (or, for artists, videos under 200 MB) can be uploaded, and only into the person's own folder (`posts/`, `avatars/`, `covers/`, `works/`, `events/`). Photos are resized and stripped of location data first.
@@ -170,12 +173,10 @@ Every change below is its own commit on the `cleanup/review-fixes` branch.
 ## Not done yet
 
 - **Online payment.** Nothing is charged. Checkout creates orders "awaiting payment" and the artist confirms payment once it reaches them. Commission deposits and event tickets work the same way. Connecting Paystack (naira) and Stripe Connect (USD/GBP) needs a provider account, which hasn't been set up.
-- **Emails.** No emails are sent. Notification settings are saved, but nothing reads them yet.
-- **Verification review.** Requests are saved as "in review", but there's no staff screen to approve or reject them.
-- **Following.** There's no follow feature, so Discover and the Feed show everyone's posts and works.
-- **Timed drops and reminders.** Drops lists limited editions on sale now; scheduled releases aren't built.
+- **Email sending is off until a Resend key is added.** Set `RESEND_API_KEY` and `EMAIL_FROM` (an address on a domain verified in Resend) in Vercel, plus `CRON_SECRET` (any random string of 16+ characters) to lock the retry route. Without the key, emails are queued and marked "skipped" (and printed to the terminal in development), so nothing old is sent when it's turned on.
+- **Staff accounts.** Add your Clerk user id to `STAFF_USER_IDS` in Vercel to open the verification review page.
 - **Views and visitor locations** aren't tracked, so analytics leaves them out.
-- **Cancelled events** disappear from the listing, and the people who booked aren't told.
+- **Cancelled events** disappear from the listing. The people who booked are emailed.
 - **Unused files.** Replaced profile photos are deleted, but files from abandoned uploads (and possibly from deleted works and posts) can stay in Blob storage.
 - **Showcase images.** The public landing page's hero and featured works still use the sample images in `data/artworks.json`.
 
@@ -184,8 +185,7 @@ Every change below is its own commit on the `cleanup/review-fixes` branch.
 | Need | Proposed |
 |------|----------|
 | Payments, escrow and payouts | Paystack for naira, and Stripe Connect for USD and GBP. Needs accounts set up by the owner |
-| Email | Resend, for orders, quotes, bookings and messages, respecting each person's notification settings |
-| Verification review | A staff page for admins to view the private documents and approve or reject |
-| Scheduled jobs | Vercel Schedules: event reminders, cleaning up unused uploads |
+| Email | Add a Resend account and key (the sending code is done) |
+| Scheduled jobs | The email schedule exists; add event reminders the day before, and cleaning up unused uploads |
 | Live messages | Checking every few seconds works for now; switch to WebSockets later |
 | Error tracking | Sentry |

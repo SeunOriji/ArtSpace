@@ -10,6 +10,7 @@ import {
   LogOut,
   MessageCircle,
   Palette,
+  Settings,
   ShoppingBag,
   Sparkles,
   UserRound,
@@ -32,6 +33,7 @@ export const collectorNavItems = [
   { label: "My Collection", href: "/collector/collection", icon: LayoutGrid },
   { label: "My Commissions", href: "/collector/commissions", icon: Palette },
   { label: "My Profile", href: "/collector/profile", icon: UserRound },
+  { label: "Settings", href: "/collector/settings", icon: Settings },
 ];
 
 export function CollectorSidebar({ avatarUrl }: { avatarUrl: string | null }) {

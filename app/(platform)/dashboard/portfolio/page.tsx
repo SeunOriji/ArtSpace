@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ProfileHeader } from "@/components/dashboard/portfolio/profile-header";
 import { PortfolioGrid } from "@/components/dashboard/portfolio/portfolio-grid";
-import { ensureCurrentProfile } from "@/lib/profiles";
+import { ensureCurrentProfile, isVerifiedArtist } from "@/lib/profiles";
 import { editionLabel, getArtworksByArtist, MEDIUMS, type ArtworkRecord } from "@/lib/artworks-db";
 import type { Work } from "@/components/dashboard/portfolio/work-card";
 
@@ -14,10 +14,11 @@ export default async function PortfolioPage() {
   const profile = await ensureCurrentProfile();
   const account = profile ?? null;
   const works = profile ? (await getArtworksByArtist(profile.userId, profile.userId)).map(toWork) : undefined;
+  const verified = profile ? await isVerifiedArtist(profile.userId) : false;
 
   return (
     <div className="mx-auto max-w-[1220px] px-5 py-7 lg:px-8 lg:py-8">
-      <ProfileHeader account={account} />
+      <ProfileHeader account={account} verified={verified} />
       <div className="mt-6">
         <PortfolioGrid works={works} />
       </div>
