@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ExternalLink, Pencil } from "lucide-react";
+import { ExternalLink, Pencil, Settings } from "lucide-react";
 import { requireSignIn } from "@/lib/auth";
 import { ensureCurrentProfile, getPostsByAuthor } from "@/lib/profiles";
 import { ProfileHeader } from "@/components/profile/profile-header";
@@ -52,6 +52,10 @@ export default async function CollectorProfilePage() {
               View public page
             </Link>
             <ShareButton title={`${profile.displayName || profile.username} on ArtSpace`} path={`/u/${profile.username}`} className={buttonClass} />
+            <Link href="/collector/settings" className={buttonClass}>
+              <Settings size={15} className="text-gold" />
+              Settings
+            </Link>
           </>
         }
       />

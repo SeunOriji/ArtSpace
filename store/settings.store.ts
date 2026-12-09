@@ -18,7 +18,7 @@ interface SettingsState extends AccountSettings {
 }
 
 const defaults: AccountSettings = {
-  notifications: { sales: true, commissions: true, comments: true, events: false },
+  notifications: { sales: true, commissions: true, comments: true, events: true, messages: true, follows: true },
   payoutProvider: null,
   payoutCurrency: "NGN",
 };

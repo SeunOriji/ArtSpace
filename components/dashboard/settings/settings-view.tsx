@@ -22,10 +22,12 @@ const providers: { key: PayoutProvider; label: string; detail: string }[] = [
 const currencies = ["NGN", "USD", "GBP"] as const;
 
 const notificationOptions: { key: NotificationKey; label: string }[] = [
-  { key: "sales", label: "A work sells" },
+  { key: "sales", label: "Someone orders your work, or confirms it arrived" },
   { key: "commissions", label: "A commission request or reply comes in" },
   { key: "comments", label: "Someone comments on your work" },
-  { key: "events", label: "Events near you are announced" },
+  { key: "messages", label: "Someone messages you (at most once an hour per conversation)" },
+  { key: "events", label: "Someone books one of your events" },
+  { key: "follows", label: "Someone follows you, or an artist you follow publishes a new work" },
 ];
 
 const planLabels = { free: "Free", studio: "Studio", gallery: "Gallery" } as const;
@@ -245,7 +247,11 @@ function AvailabilitySection() {
   );
 }
 
-function NotificationsSection() {
+export function NotificationsSection({
+  options = notificationOptions,
+}: {
+  options?: { key: NotificationKey; label: string }[];
+}) {
   const hasMounted = useHasMounted();
   const notifications = useSettingsStore((s) => s.notifications);
   const toggle = useSettingsStore((s) => s.toggleNotification);
@@ -253,10 +259,10 @@ function NotificationsSection() {
   return (
     <Panel
       title="Email notifications"
-      description="Saved to your account as you tick or untick. ArtSpace doesn't send email yet; these apply once it does."
+      description="Saved as you tick or untick. Emails about your own orders, bookings and verification always come."
     >
       <ul className="flex flex-col gap-3">
-        {notificationOptions.map((o) => (
+        {options.map((o) => (
           <li key={o.key}>
             <label className="flex cursor-pointer items-center gap-3 text-sm text-foreground">
               <input
