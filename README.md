@@ -156,7 +156,7 @@ Every change below is its own commit on the `cleanup/review-fixes` branch.
 - **Notifications:** built from the activity itself (likes, comments, sales, order updates, commission requests and quotes), with a read marker.
 - **Settings:** email choices and payout preference. Artists set them at `/dashboard/settings`, collectors at `/collector/settings`.
 - **Emails:** each email is first written to `email_outbox`, then sent after the response through Resend (`lib/email.ts`, with the notices in `lib/notify.ts`). People get emails for new orders, payment, shipping, delivery and cancellation; commission requests, quotes and each step; comments on their work; messages (at most once an hour per conversation); event bookings and cancellations; and verification decisions. Each person's settings are respected, and the same notice is never queued twice. Every 15 minutes `/api/cron/email` (a Vercel Schedule in `vercel.json`) retries anything that failed, up to 5 tries.
-- **Verification:** ID and studio photo in the private Blob store, plus a work with a Proof-of-Craft video. Requests are saved as "in review".
+- **Verification:** ID and studio photo in the private Blob store, plus a work with a Proof-of-Craft video. Staff review requests at `/staff/verification`: they see the documents (streamed from the private store to staff only, never cached) and the video, then verify or reject with a note the artist sees. Verified artists get a badge on their profile and events, and an email either way. Staff are the Clerk user ids in `STAFF_USER_IDS` (comma-separated), plus anyone with the admin role; everyone else gets a 404.
 
 **Pages built from real data**
 - Artist home: setup steps, the last 7 days' likes, comments, orders and earnings, the latest works and recent activity.
@@ -172,7 +172,7 @@ Every change below is its own commit on the `cleanup/review-fixes` branch.
 
 - **Online payment.** Nothing is charged. Checkout creates orders "awaiting payment" and the artist confirms payment once it reaches them. Commission deposits and event tickets work the same way. Connecting Paystack (naira) and Stripe Connect (USD/GBP) needs a provider account, which hasn't been set up.
 - **Email sending is off until a Resend key is added.** Set `RESEND_API_KEY` and `EMAIL_FROM` (an address on a domain verified in Resend) in Vercel, plus `CRON_SECRET` (any random string of 16+ characters) to lock the retry route. Without the key, emails are queued and marked "skipped" (and printed to the terminal in development), so nothing old is sent when it's turned on.
-- **Verification review.** Requests are saved as "in review", but there's no staff screen to approve or reject them.
+- **Staff accounts.** Add your Clerk user id to `STAFF_USER_IDS` in Vercel to open the verification review page.
 - **Following.** There's no follow feature, so Discover and the Feed show everyone's posts and works.
 - **Timed drops and reminders.** Drops lists limited editions on sale now; scheduled releases aren't built.
 - **Views and visitor locations** aren't tracked, so analytics leaves them out.
@@ -186,7 +186,6 @@ Every change below is its own commit on the `cleanup/review-fixes` branch.
 |------|----------|
 | Payments, escrow and payouts | Paystack for naira, and Stripe Connect for USD and GBP. Needs accounts set up by the owner |
 | Email | Add a Resend account and key (the sending code is done) |
-| Verification review | A staff page for admins to view the private documents and approve or reject |
 | Scheduled jobs | Vercel Schedules: event reminders, cleaning up unused uploads |
 | Live messages | Checking every few seconds works for now; switch to WebSockets later |
 | Error tracking | Sentry |

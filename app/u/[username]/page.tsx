@@ -5,7 +5,7 @@ import { auth } from "@clerk/nextjs/server";
 import { MessageCircle, Pencil } from "lucide-react";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
-import { getPostsByAuthor, getProfileById, getProfileByUsername } from "@/lib/profiles";
+import { getPostsByAuthor, getProfileById, getProfileByUsername, isVerifiedArtist } from "@/lib/profiles";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { EmptyPosts, PostCard } from "@/components/profile/post-card";
 import { ShareButton } from "@/components/share-button";
@@ -55,6 +55,7 @@ export default async function PublicProfilePage({ params }: Props) {
         <ProfileHeader
           profile={profile}
           postCount={posts.length}
+          verified={profile.role === "artist" && (await isVerifiedArtist(profile.userId))}
           actions={
             <>
               {isOwner && (

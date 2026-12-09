@@ -366,7 +366,7 @@ export async function verificationDecided(artistId: string, verified: boolean, n
       subject: verified ? "You're verified on ArtSpace" : "About your verification request",
       heading: verified ? "You're now a verified artist" : "We couldn't verify you yet",
       paragraphs: verified
-        ? ["Your profile, works and events now show the verified badge, so collectors know your work is really yours."]
+        ? ["Your public profile now shows the Verified artist badge, and your events are listed as verified, so collectors know your work is really yours."]
         : [
             note ? `Our reviewer's note: “${note}”` : "Our reviewer couldn't confirm your documents.",
             "You can update your documents and send them again.",

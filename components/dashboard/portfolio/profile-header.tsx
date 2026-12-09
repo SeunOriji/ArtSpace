@@ -15,7 +15,7 @@ const availabilityLabel = {
 } as const;
 
 /** `account` is the saved profile; signed out (the demo), the profile kept in this browser is shown. */
-export function ProfileHeader({ account }: { account: AccountProfile | null }) {
+export function ProfileHeader({ account, verified = false }: { account: AccountProfile | null; verified?: boolean }) {
   const hasMounted = useHasMounted();
   const stored = useProfileStore((s) => s.profile);
   const local = hasMounted ? stored : defaultProfile;
@@ -43,10 +43,12 @@ export function ProfileHeader({ account }: { account: AccountProfile | null }) {
                 <h1 className="font-heading text-xl font-extrabold text-foreground sm:text-2xl">
                   {profile.displayName}
                 </h1>
-                <span className="inline-flex items-center gap-1 rounded-full border border-gold bg-surface-raised px-2.5 py-1 text-[11px] font-bold text-gold">
-                  <CheckCircle2 size={12} />
-                  Verified
-                </span>
+                {verified && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-gold bg-surface-raised px-2.5 py-1 text-[11px] font-bold text-gold">
+                    <CheckCircle2 size={12} />
+                    Verified
+                  </span>
+                )}
               </div>
               <p className="mt-0.5 text-sm text-foreground-muted">
                 {[profile.discipline, profile.location].filter(Boolean).join(" · ")}

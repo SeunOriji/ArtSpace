@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
-import { Globe, Instagram, Linkedin, Twitter } from "lucide-react";
+import { BadgeCheck, Globe, Instagram, Linkedin, Twitter } from "lucide-react";
 import type { Profile } from "@/lib/profiles";
 import { joinedOn } from "./format";
 import { Avatar } from "./avatar";
@@ -19,8 +19,11 @@ export function ProfileHeader({
   postCount,
   actions,
   photoControl,
+  verified = false,
 }: {
   profile: Profile;
+  /** Staff have checked this artist's identity and studio. */
+  verified?: boolean;
   postCount: number;
   actions?: ReactNode;
   /** Replaces the plain photo, on the owner's own page, with one they can change. */
@@ -43,7 +46,18 @@ export function ProfileHeader({
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
 
-        <h1 className="mt-4 font-heading text-2xl font-extrabold text-foreground sm:text-3xl">{name}</h1>
+        <h1 className="mt-4 flex flex-wrap items-center gap-2 font-heading text-2xl font-extrabold text-foreground sm:text-3xl">
+          {name}
+          {verified && (
+            <span
+              title="ArtSpace checked this artist's identity and studio"
+              className="inline-flex items-center gap-1 rounded-full border border-gold px-2.5 py-1 font-sans text-[11px] font-bold text-gold"
+            >
+              <BadgeCheck size={13} aria-hidden />
+              Verified artist
+            </span>
+          )}
+        </h1>
         <p className="mt-1 text-sm font-semibold text-gold">@{profile.username}</p>
         {profile.role === "artist" && (profile.discipline || profile.location) && (
           <p className="mt-2 text-sm text-foreground-muted">
