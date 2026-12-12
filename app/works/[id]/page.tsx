@@ -10,6 +10,7 @@ import { ShareButton } from "@/components/share-button";
 import { Avatar } from "@/components/profile/avatar";
 import { AddToCartButton } from "@/components/works/add-to-cart-button";
 import { WorkActions } from "@/components/works/work-actions";
+import { ReportButton } from "@/components/report/report-dialog";
 import { editionLabel, getArtwork, MEDIUMS } from "@/lib/artworks-db";
 import { getProfileById, isVerifiedArtist } from "@/lib/profiles";
 import { isUpcoming, toListing } from "@/lib/listings";
@@ -174,6 +175,9 @@ export default async function WorkPage({ params }: Props) {
                   path={`/works/${work.id}`}
                   className="inline-flex items-center gap-2 rounded-xl border border-border px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-raised"
                 />
+              )}
+              {!isOwner && work.status !== "draft" && (
+                <ReportButton kind="work" targetId={work.id} signedIn={!!userId} className={"inline-flex items-center gap-2 rounded-xl border border-border px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-raised"} />
               )}
             </div>
 

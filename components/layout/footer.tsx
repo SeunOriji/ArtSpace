@@ -69,6 +69,9 @@ export function Footer() {
             <Link href="/terms" className="text-xs text-foreground-subtle hover:text-foreground-muted">
               Terms of Service
             </Link>
+            <Link href="/copyright" className="text-xs text-foreground-subtle hover:text-foreground-muted">
+              Copyright
+            </Link>
           </div>
         </div>
       </div>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { MessageCircle, Send, Trash2 } from "lucide-react";
+import { Flag, MessageCircle, Send, Trash2 } from "lucide-react";
+import { ReportButton } from "@/components/report/report-dialog";
 import { addComment as postComment, deleteComment, getComments, type ServerComment } from "@/app/actions/interactions";
 import { postTime } from "@/components/profile/format";
 import {
@@ -14,6 +15,7 @@ import { isRealWork, useInteractionsStore, type WorkComment } from "@/store/inte
 
 interface ShownComment extends WorkComment {
   canDelete?: boolean;
+  canReport?: boolean;
 }
 
 function fromServer(c: ServerComment): ShownComment {
@@ -24,6 +26,7 @@ function fromServer(c: ServerComment): ShownComment {
     text: c.text,
     timeLabel: postTime(c.createdAt),
     canDelete: c.canDelete,
+    canReport: !c.mine,
   };
 }
 
@@ -136,12 +139,21 @@ export function WorkCommentsModal({
                       <div className="flex items-baseline gap-2">
                         <span className="text-sm font-bold text-foreground">{comment.author}</span>
                         <span className="text-xs text-foreground-subtle">{comment.timeLabel}</span>
+                        {comment.canReport && (
+                          <ReportButton
+                            kind="comment"
+                            targetId={comment.id}
+                            className={`inline-flex items-center rounded-md p-1 text-foreground-subtle transition-colors hover:bg-surface-overlay hover:text-red-400 ${comment.canDelete ? "ml-auto" : "ml-auto self-center"}`}
+                          >
+                            <Flag size={13} aria-label="Report this comment" />
+                          </ReportButton>
+                        )}
                         {comment.canDelete && (
                           <button
                             type="button"
                             onClick={() => handleDelete(comment.id)}
                             aria-label="Delete comment"
-                            className="ml-auto self-center rounded-md p-1 text-foreground-subtle transition-colors hover:bg-surface-overlay hover:text-red-400"
+                            className={`self-center rounded-md p-1 text-foreground-subtle transition-colors hover:bg-surface-overlay hover:text-red-400 ${comment.canReport ? "" : "ml-auto"}`}
                           >
                             <Trash2 size={13} />
                           </button>

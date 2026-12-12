@@ -15,6 +15,7 @@ import { WorksGrid } from "@/components/profile/works-grid";
 import { getArtworksByArtist } from "@/lib/artworks-db";
 import { getFollowState } from "@/lib/follows";
 import { FollowButton } from "@/components/follow/follow-button";
+import { ReportButton } from "@/components/report/report-dialog";
 
 type Props = { params: Promise<{ username: string }> };
 
@@ -105,6 +106,7 @@ export default async function PublicProfilePage({ params }: Props) {
                 path={`/u/${profile.username}`}
                 className={buttonClass}
               />
+              {!isOwner && <ReportButton kind="profile" targetId={profile.username} signedIn={!!userId} className={buttonClass} />}
             </>
           }
         />
@@ -126,7 +128,7 @@ export default async function PublicProfilePage({ params }: Props) {
           {posts.length === 0 ? (
             <EmptyPosts own={isOwner} />
           ) : (
-            posts.map((post) => <PostCard key={post.id} post={post} author={profile} canDelete={isOwner} />)
+            posts.map((post) => <PostCard key={post.id} post={post} author={profile} canDelete={isOwner} canReport={!isOwner && !!userId} />)
           )}
         </div>
       </main>

@@ -3,9 +3,11 @@ import type { Post, Profile } from "@/lib/profiles";
 import { postTime } from "./format";
 import { DeletePostButton } from "./delete-post-button";
 import { Avatar } from "./avatar";
+import { Flag } from "lucide-react";
+import { ReportButton } from "@/components/report/report-dialog";
 
 /** One post: the author line, the text, and the photo at its own shape. */
-export function PostCard({ post, author, canDelete }: { post: Post; author: Profile; canDelete?: boolean }) {
+export function PostCard({ post, author, canDelete, canReport }: { post: Post; author: Profile; canDelete?: boolean; canReport?: boolean }) {
   const name = author.displayName || author.username;
   return (
     <article className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
@@ -23,6 +25,15 @@ export function PostCard({ post, author, canDelete }: { post: Post; author: Prof
           </p>
         </div>
         {canDelete && <DeletePostButton postId={post.id} />}
+        {canReport && (
+          <ReportButton
+            kind="post"
+            targetId={post.id}
+            className="inline-flex items-center rounded-md p-1.5 text-foreground-subtle transition-colors hover:bg-surface-overlay hover:text-red-400"
+          >
+            <Flag size={14} aria-label="Report this post" />
+          </ReportButton>
+        )}
       </header>
 
       {post.body && (
