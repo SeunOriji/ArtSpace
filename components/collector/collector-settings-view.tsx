@@ -4,6 +4,7 @@ import { LogOut } from "lucide-react";
 import { NotificationsSection } from "@/components/dashboard/settings/settings-view";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { BlockedPeople } from "@/components/blocks/blocked-people";
+import { SecureAccount } from "@/components/security/secure-account";
 
 const options = [
   { key: "commissions" as const, label: "An artist sends a quote or moves your commission on" },
@@ -18,6 +19,7 @@ export function CollectorSettingsView() {
       <h1 className="mb-7 font-heading text-2xl font-extrabold text-foreground">Settings</h1>
       <NotificationsSection options={options} />
       <BlockedPeople />
+      <SecureAccount />
       {/* On a phone or tablet the sidebar (with its Log out button) is hidden, so it's here too. */}
       <div className="mt-8 border-t border-border pt-6 lg:hidden">
         <button

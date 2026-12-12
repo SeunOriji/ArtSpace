@@ -13,6 +13,7 @@ const LIMITS = {
   report: { max: 10, minutes: 60 },
   block: { max: 30, minutes: 60 },
   appeal: { max: 5, minutes: 60 },
+  secure: { max: 5, minutes: 60 },
   follow: { max: 60, minutes: 60 },
   post: { max: 20, minutes: 60 },
   order: { max: 10, minutes: 60 },
