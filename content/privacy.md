@@ -66,9 +66,9 @@ Version 1.0 · Effective [date]
 **6.1** We share personal data only with the following, and only as far as is needed for the purpose.
 
 - **Payment and payout partners:** [names of payment partners], to take payments, hold Escrow and pay Artists.
-- **Identity verification provider:** [name], to check IDs and selfies.
+- **Identity verification:** ArtSpace staff check Verification documents ourselves. We do not currently send them to an outside verification provider. If we start to, we will name the provider here before we do.
 - **Carriers:** the Artist's chosen carrier, for delivery only.
-- **Hosting, storage, security and communications providers:** [names or categories], to run the Platform and send emails and SMS messages.
+- **Hosting, storage, security and communications providers:** Vercel (hosting and file storage), Neon (our database), Clerk (sign-in and account security) and Resend (email), to run the Platform and send emails.
 - **Professional advisers:** lawyers, auditors and insurers, where they need it to advise us.
 - **Law enforcement, courts and regulators:** when the law requires or allows it, or when we believe in good faith that sharing is needed to prevent imminent serious harm, to report child sexual abuse material or to report a serious crime.
 - **A buyer of our business:** if ArtSpace is sold or merged, the new owner must keep the commitments in this policy, and we will tell you.
@@ -126,7 +126,7 @@ Version 1.0 · Effective [date]
 
 ## 11. Transfers outside your country
 
-**11.1** We store personal data in [location]. Our providers may process it in other countries. When personal data is transferred to another country, we do so only with the safeguards that the law requires, such as a recognised adequacy decision or a contract that contains approved data protection terms.
+**11.1** Our database is in the United Kingdom (London). Our hosting, sign-in and email providers may process personal data in the United States and other countries. When personal data is transferred to another country, we do so only with the safeguards that the law requires, such as a recognised adequacy decision or a contract that contains approved data protection terms.
 
 ## 12. Your rights
 

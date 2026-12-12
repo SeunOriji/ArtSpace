@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { asUser, asViewer } from "@/lib/db";
 import { ensureCurrentProfile } from "@/lib/profiles";
 import { commented, notifyAfter } from "@/lib/notify";
+import { allow, SLOW_DOWN } from "@/lib/rate-limit";
+import { standingError } from "@/lib/standing";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -17,6 +19,8 @@ export interface ServerComment {
   text: string;
   createdAt: string;
   canDelete: boolean;
+  /** Written by the person looking, so they can't report it. */
+  mine: boolean;
 }
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -69,21 +73,6 @@ export async function setSave(workId: string, saved: boolean) {
   return setFlag("work_saves", workId, saved);
 }
 
-export async function reportWork(workId: string, reason = ""): Promise<Result> {
-  if (!UUID.test(workId)) return { ok: false, error: "That work doesn't exist." };
-  const userId = await signedInUser();
-  if (!userId) return { ok: false, error: "Sign in first." };
-  try {
-    await asUser(userId, (sql) => [
-      sql`insert into work_reports (user_id, work_id, reason) values (${userId}, ${workId}, ${reason.slice(0, 500)})
-          on conflict do nothing`,
-    ]);
-  } catch {
-    return { ok: false, error: "That work can't be found." };
-  }
-  return { ok: true };
-}
-
 export async function getComments(workId: string): Promise<ServerComment[]> {
   if (!UUID.test(workId)) return [];
   const { userId } = await auth();
@@ -105,6 +94,7 @@ export async function getComments(workId: string): Promise<ServerComment[]> {
     text: r.body,
     createdAt: new Date(r.created_at).toISOString(),
     canDelete: !!userId && (r.author_id === userId || r.artist_id === userId),
+    mine: !!userId && r.author_id === userId,
   }));
 }
 
@@ -118,6 +108,11 @@ export async function addComment(
   if (!UUID.test(workId)) return { ok: false, error: "That work doesn't exist." };
   const userId = await signedInUser();
   if (!userId) return { ok: false, error: "Sign in to comment." };
+  {
+    const blocked = await standingError(userId, "talk");
+    if (blocked) return { ok: false, error: blocked };
+  }
+  if (!(await allow(userId, "comment"))) return { ok: false, error: SLOW_DOWN };
   try {
     await asUser(userId, (sql) => [
       sql`insert into work_comments (work_id, author_id, body) values (${workId}, ${userId}, ${body})`,

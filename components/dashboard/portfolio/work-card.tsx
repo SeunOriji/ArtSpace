@@ -16,6 +16,7 @@ import {
 import { ArtworkThumbnail } from "@/components/artwork-lightbox";
 import { useInteractionsStore, type WorkComment } from "@/store/interactions.store";
 import { WorkCommentsModal } from "./work-comments-modal";
+import { ReportDialog } from "@/components/report/report-dialog";
 
 export type WorkStatus = "for-sale" | "showcase" | "sold" | "draft" | "commission";
 
@@ -57,6 +58,7 @@ export function WorkCard({ work }: { work: Work }) {
   const reportWork = useInteractionsStore((s) => s.reportWork);
 
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -189,7 +191,7 @@ export function WorkCard({ work }: { work: Work }) {
                   )}
                 </>
               ) : (
-                <DropdownMenuItem disabled={reported} destructive onClick={() => reportWork(work.id)}>
+                <DropdownMenuItem disabled={reported} destructive onClick={() => setReporting(true)}>
                   <Flag size={14} />
                   {reported ? "Reported — thanks" : "Report artwork"}
                 </DropdownMenuItem>
@@ -320,6 +322,7 @@ export function WorkCard({ work }: { work: Work }) {
           onOpenChange={setCommentsOpen}
         />
       )}
+      <ReportDialog kind="work" targetId={work.id} open={reporting} onOpenChange={setReporting} onSent={() => reportWork(work.id)} />
     </div>
   );
 }

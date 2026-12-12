@@ -4,6 +4,8 @@ import { auth } from "@clerk/nextjs/server";
 import { asUser, db } from "@/lib/db";
 import { ensureCurrentProfile } from "@/lib/profiles";
 import { messaged, notifyAfter } from "@/lib/notify";
+import { allow, SLOW_DOWN } from "@/lib/rate-limit";
+import { standingError } from "@/lib/standing";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -157,6 +159,11 @@ export async function sendMessage(
     return { ok: false, error: "That conversation doesn't exist." };
   const userId = await me();
   if (!userId) return { ok: false, error: "Sign in to send messages." };
+  {
+    const blocked = await standingError(userId, "talk");
+    if (blocked) return { ok: false, error: blocked };
+  }
+  if (!(await allow(userId, "message"))) return { ok: false, error: SLOW_DOWN };
   try {
     const [rows] = await asUser(userId, (sql) => [
       sql`insert into messages (conversation_id, sender_id, body, shared_work_id)
@@ -191,9 +198,14 @@ export async function openConversation(
 ): Promise<{ ok: true; thread: ThreadSummary } | { ok: false; error: string }> {
   const userId = await me();
   if (!userId) return { ok: false, error: "Sign in to send messages." };
+  {
+    const blocked = await standingError(userId, "talk");
+    if (blocked) return { ok: false, error: blocked };
+  }
+  if (!(await allow(userId, "conversation"))) return { ok: false, error: SLOW_DOWN };
   const handle = username.trim().replace(/^@/, "").toLowerCase();
   const [person] = (await db()`select user_id, username, display_name, avatar_url, role from profiles
-                              where username = ${handle}`) as Row[];
+                              where username = ${handle} and can_make(user_id)`) as Row[];
   if (!person)
     return {
       ok: false,
@@ -230,7 +242,7 @@ export async function searchPeople(query: string): Promise<Person[]> {
   const q = query.trim().replace(/^@/, "").toLowerCase().slice(0, 40);
   const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const rows = (await db()`select user_id, username, display_name, avatar_url, role from profiles
-                          where user_id <> ${userId} and role in ('artist', 'collector')
+                          where user_id <> ${userId} and role in ('artist', 'collector') and can_make(user_id)
                             and (${q} = '' or username like ${like} or lower(display_name) like ${like})
                           order by (role = 'artist') desc, username
                           limit 20`) as Row[];

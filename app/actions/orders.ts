@@ -8,6 +8,8 @@ import { ensureCurrentProfile } from "@/lib/profiles";
 import { booked, newOrders, notifyAfter, orderChanged } from "@/lib/notify";
 import { MEDIUMS, editionLabel, type Medium } from "@/lib/artworks-db";
 import { PROMO_CODES, SHIPPING_PER_ITEM } from "@/lib/pricing";
+import { allow, SLOW_DOWN } from "@/lib/rate-limit";
+import { standingError } from "@/lib/standing";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -125,6 +127,11 @@ export async function placeOrder(input: {
 }): Promise<{ ok: true; orders: PlacedOrder[] } | { ok: false; error: string }> {
   const { userId } = await auth();
   if (!userId) return { ok: false, error: "Sign in to check out." };
+  {
+    const blocked = await standingError(userId, "make");
+    if (blocked) return { ok: false, error: blocked };
+  }
+  if (!(await allow(userId, "order"))) return { ok: false, error: SLOW_DOWN };
   await ensureCurrentProfile();
   const ids = Array.from(new Set(input.workIds)).filter((id) => UUID.test(id));
   if (ids.length === 0) return { ok: false, error: "Your cart has no works that can be bought yet." };
@@ -138,7 +145,8 @@ export async function placeOrder(input: {
   const works = (await db().query(
     `select a.id, a.artist_id, a.title, a.medium, a.materials, a.price, a.image_url, a.status, a.for_sale, a.release_at,
             a.edition_size, a.editions_sold, coalesce(nullif(p.display_name, ''), p.username) as artist_name
-     from artworks a join profiles p on p.user_id = a.artist_id where a.id = any($1::uuid[])`,
+     from artworks a join profiles p on p.user_id = a.artist_id
+     where a.id = any($1::uuid[]) and a.hidden_at is null and can_make(a.artist_id)`,
     [ids]
   )) as Row[];
   if (works.length !== ids.length) return { ok: false, error: "Some works in your cart are no longer listed. Remove them and try again." };
@@ -282,6 +290,11 @@ export async function getMyBookings(): Promise<Record<string, { quantity: number
 export async function bookEvent(eventId: string, quantity: number, tier = ""): Promise<Result> {
   const { userId } = await auth();
   if (!userId) return { ok: false, error: "Sign in to book." };
+  {
+    const blocked = await standingError(userId, "make");
+    if (blocked) return { ok: false, error: blocked };
+  }
+  if (!(await allow(userId, "booking"))) return { ok: false, error: SLOW_DOWN };
   await ensureCurrentProfile();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(eventId)) {
     return { ok: false, error: "That event doesn't exist." };

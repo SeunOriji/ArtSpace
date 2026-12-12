@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ChevronLeft, ImageIcon, Search, SendHorizontal, SquarePen } from "lucide-react";
+import { ChevronLeft, Flag, ImageIcon, Search, SendHorizontal, SquarePen } from "lucide-react";
+import { ReportButton } from "@/components/report/report-dialog";
 import {
   Dialog,
   DialogContent,
@@ -91,8 +92,18 @@ function ChatBubble({ message }: { message: ChatMessage }) {
           {message.text}
         </div>
       )}
-      <span className="mt-1 text-[11px] font-medium text-foreground-subtle">
+      <span className="mt-1 flex items-center gap-2 text-[11px] font-medium text-foreground-subtle">
         {message.pending ? "Sending…" : message.timeLabel}
+        {!isMine && !message.pending && /^[0-9a-f-]{36}$/i.test(message.id) && (
+          <ReportButton
+            kind="message"
+            targetId={message.id}
+            className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-foreground-subtle transition-colors hover:text-red-400"
+          >
+            <Flag size={11} aria-hidden />
+            Report
+          </ReportButton>
+        )}
       </span>
     </div>
   );

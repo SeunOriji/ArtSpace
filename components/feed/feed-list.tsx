@@ -1,4 +1,6 @@
 import Image from "next/image";
+import { Flag } from "lucide-react";
+import { ReportButton } from "@/components/report/report-dialog";
 import Link from "next/link";
 import { Avatar } from "@/components/profile/avatar";
 import { DeletePostButton } from "@/components/profile/delete-post-button";
@@ -80,11 +82,27 @@ function WorkItem({ item, signedIn }: { item: Extract<FeedItem, { kind: "work" }
   );
 }
 
-function PostItem({ item }: { item: Extract<FeedItem, { kind: "post" }> }) {
+function PostItem({ item, signedIn }: { item: Extract<FeedItem, { kind: "post" }>; signedIn: boolean }) {
   const { post, author } = item;
   return (
     <article className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
-      <AuthorLine author={author} at={item.at} action={item.own ? <DeletePostButton postId={post.id} /> : undefined} />
+      <AuthorLine
+        author={author}
+        at={item.at}
+        action={
+          item.own ? (
+            <DeletePostButton postId={post.id} />
+          ) : signedIn ? (
+            <ReportButton
+              kind="post"
+              targetId={post.id}
+              className="inline-flex items-center rounded-md p-1.5 text-foreground-subtle transition-colors hover:bg-surface-overlay hover:text-red-400"
+            >
+              <Flag size={14} aria-label="Report this post" />
+            </ReportButton>
+          ) : undefined
+        }
+      />
       {post.body && (
         <p className="mt-3 whitespace-pre-line break-words text-[15px] leading-relaxed text-foreground">{post.body}</p>
       )}
@@ -112,7 +130,7 @@ export function FeedList({ items, signedIn, empty }: { items: FeedItem[]; signed
   return (
     <div className="flex flex-col gap-5">
       {items.map((item) =>
-        item.kind === "work" ? <WorkItem key={item.id} item={item} signedIn={signedIn} /> : <PostItem key={item.id} item={item} />
+        item.kind === "work" ? <WorkItem key={item.id} item={item} signedIn={signedIn} /> : <PostItem key={item.id} item={item} signedIn={signedIn} />
       )}
     </div>
   );

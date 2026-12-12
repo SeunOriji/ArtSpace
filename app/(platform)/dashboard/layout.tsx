@@ -3,6 +3,7 @@ import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
 import { BottomNav } from "@/components/dashboard/bottom-nav";
 import { ensureCurrentProfile } from "@/lib/profiles";
+import { StandingBanner } from "@/components/layout/standing-banner";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   await enforceArea("artist");
@@ -13,7 +14,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <Sidebar />
       <div className="flex flex-1 flex-col overflow-hidden">
         <Topbar avatarUrl={profile?.avatarUrl ?? null} />
-        <main className="flex-1 overflow-y-auto pb-20 lg:pb-0">{children}</main>
+        <main className="flex-1 overflow-y-auto pb-20 lg:pb-0">
+          <StandingBanner />
+          {children}
+        </main>
       </div>
       <BottomNav />
     </div>

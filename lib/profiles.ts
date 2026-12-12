@@ -22,6 +22,8 @@ export interface Profile {
   linkedin: string;
   website: string;
   coverUrl: string | null;
+  /** Standing now: a limit or suspension that has run out counts as active. */
+  state: "active" | "limited" | "suspended" | "removed";
 }
 
 export interface Post {
@@ -51,6 +53,7 @@ function toProfile(r: Row): Profile {
     linkedin: r.linkedin as string,
     website: r.website as string,
     coverUrl: (r.cover_url as string | null) ?? null,
+    state: ((r.state as string) ?? "active") as Profile["state"],
   };
 }
 
@@ -65,7 +68,9 @@ function toPost(r: Row): Post {
 }
 
 export const getProfileByUsername = cache(async (username: string) => {
-  const rows = await db()`select * from profiles where username = ${normalizeUsername(username)}`;
+  // Suspended and removed accounts have no public page.
+  const rows = await db()`select *, account_state(user_id) as state from profiles
+                          where username = ${normalizeUsername(username)} and can_make(user_id)`;
   return rows[0] ? toProfile(rows[0]) : null;
 });
 
@@ -76,13 +81,13 @@ export const isVerifiedArtist = cache(async (userId: string) => {
 });
 
 export const getProfileById = cache(async (userId: string) => {
-  const rows = await db()`select * from profiles where user_id = ${userId}`;
+  const rows = await db()`select *, account_state(user_id) as state from profiles where user_id = ${userId}`;
   return rows[0] ? toProfile(rows[0]) : null;
 });
 
 export async function getPostsByAuthor(userId: string, limit = 50) {
   const rows = await db()`
-    select * from posts where author_id = ${userId} order by created_at desc limit ${limit}`;
+    select * from posts where author_id = ${userId} and hidden_at is null order by created_at desc limit ${limit}`;
   return rows.map(toPost);
 }
 

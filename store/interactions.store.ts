@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { createId } from "@/lib/utils";
-import { getMyInteractions, reportWork as reportOnServer, setLike, setSave } from "@/app/actions/interactions";
+import { getMyInteractions, setLike, setSave } from "@/app/actions/interactions";
 
 // Real works from the database have uuid ids; the sample works don't, and stay in this browser only.
 export const isRealWork = (id: string) =>
@@ -65,10 +65,8 @@ export const useInteractionsStore = create<InteractionsState>()(
             },
           };
         }),
-      reportWork: (workId) => {
-        set((s) => ({ reportedWorkIds: { ...s.reportedWorkIds, [workId]: true } }));
-        if (isRealWork(workId)) void reportOnServer(workId).catch(() => {});
-      },
+      // Remembers in this browser that the report was sent; the report itself is sent by the report dialog.
+      reportWork: (workId) => set((s) => ({ reportedWorkIds: { ...s.reportedWorkIds, [workId]: true } })),
       toggleSave: (workId) => {
         const next = !get().savedWorkIds[workId];
         set((s) => ({ savedWorkIds: { ...s.savedWorkIds, [workId]: next } }));

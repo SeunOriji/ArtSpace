@@ -7,6 +7,7 @@ import { ensureCurrentProfile } from "@/lib/profiles";
 import { getArtwork, MEDIUMS, type Medium, type ProcessShot } from "@/lib/artworks-db";
 import { isOwnUpload } from "@/lib/uploads";
 import { notifyAfter, workPublished } from "@/lib/notify";
+import { standingError } from "@/lib/standing";
 
 export interface ArtworkInput {
   title: string;
@@ -111,6 +112,10 @@ export async function saveArtwork(input: ArtworkInput, publish: boolean, id?: st
   const profile = await ensureCurrentProfile();
   if (!profile) return { error: "Your session has ended. Sign in again." };
   if (profile.role !== "artist") return { error: "Only artists can add works." };
+  {
+    const blocked = await standingError(profile.userId, "make");
+    if (blocked) return { error: blocked };
+  }
 
   const checked = validate(input, profile.userId, publish);
   if ("error" in checked) return checked;
