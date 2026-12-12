@@ -59,6 +59,7 @@ export function UploadWorkForm({ userId, initial }: { userId: string; initial?: 
   const [isEdition, setIsEdition] = useState(Boolean(initial?.editionSize));
   const [editionSize, setEditionSize] = useState(initial?.editionSize ? String(initial.editionSize) : "10");
   const [forSale, setForSale] = useState(initial?.forSale ?? true);
+  const [mature, setMature] = useState(initial?.mature ?? false);
   const [price, setPrice] = useState(initial?.price ? String(initial.price) : "");
   const [note, setNote] = useState(initial?.description ?? "");
   // A timed drop: the edition is listed now but can only be bought from this time (the artist's local time).
@@ -224,6 +225,7 @@ export function UploadWorkForm({ userId, initial }: { userId: string; initial?: 
         dimensions,
         editionSize: isEdition ? Number(editionSize) : null,
         forSale,
+        mature,
         price: forSale && price ? Number(price) : null,
         imageUrl,
         processShots,
@@ -362,6 +364,13 @@ export function UploadWorkForm({ userId, initial }: { userId: string; initial?: 
                 {summary && <p className="mt-0.5 text-sm font-medium text-foreground-subtle">{summary}</p>}
               </div>
               <SalePanel forSale={forSale} setForSale={setForSale} price={price} setPrice={setPrice} />
+              <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-2xl border border-border bg-surface p-4 text-sm">
+                <input type="checkbox" checked={mature} onChange={(e) => setMature(e.target.checked)} className="mt-0.5 h-4 w-4 accent-accent" />
+                <span>
+                  <span className="block font-semibold text-foreground">Mature Content</span>
+                  <span className="block text-foreground-muted">Artistic nudity or graphic themes. Only people who confirmed they are 18 or older will see this work.</span>
+                </span>
+              </label>
             </>
           )}
         </div>

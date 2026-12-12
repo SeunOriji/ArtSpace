@@ -18,6 +18,8 @@ export interface ArtworkInput {
   dimensions: string;
   editionSize: number | null;
   forSale: boolean;
+  /** Artistic nudity or graphic themes: shown only to people who confirmed they are 18+ (Terms 5.3). */
+  mature?: boolean;
   price: number | null;
   imageUrl: string;
   processShots: ProcessShot[];
@@ -98,6 +100,7 @@ function validate(input: ArtworkInput, userId: string, publish: boolean): { erro
       dimensions: text(input.dimensions, 60),
       editionSize,
       forSale,
+      mature: Boolean(input.mature),
       price,
       imageUrl: input.imageUrl,
       processShots,
@@ -134,7 +137,7 @@ export async function saveArtwork(input: ArtworkInput, publish: boolean, id?: st
       sql`update artworks set
             status = ${status}, title = ${w.title}, description = ${w.description}, medium = ${w.medium},
             materials = ${w.materials}, year = ${w.year}, dimensions = ${w.dimensions}, edition_size = ${w.editionSize},
-            for_sale = ${w.forSale}, price = ${w.price}, image_url = ${w.imageUrl}, process_shots = ${shots}::jsonb,
+            for_sale = ${w.forSale}, mature = ${w.mature}, price = ${w.price}, image_url = ${w.imageUrl}, process_shots = ${shots}::jsonb,
             craft_video_url = ${w.craftVideoUrl}, release_at = ${w.releaseAt ?? null}, updated_at = now(),
             published_at = case when ${publish} then coalesce(published_at, now()) else null end
           where id = ${id} and artist_id = ${profile.userId}
@@ -151,9 +154,9 @@ export async function saveArtwork(input: ArtworkInput, publish: boolean, id?: st
   } else {
     const [rows] = await asUser(profile.userId, (sql) => [
       sql`insert into artworks (artist_id, status, title, description, medium, materials, year, dimensions,
-            edition_size, for_sale, price, image_url, process_shots, craft_video_url, published_at, release_at)
+            edition_size, for_sale, mature, price, image_url, process_shots, craft_video_url, published_at, release_at)
           values (${profile.userId}, ${status}, ${w.title}, ${w.description}, ${w.medium}, ${w.materials}, ${w.year},
-            ${w.dimensions}, ${w.editionSize}, ${w.forSale}, ${w.price}, ${w.imageUrl}, ${shots}::jsonb,
+            ${w.dimensions}, ${w.editionSize}, ${w.forSale}, ${w.mature}, ${w.price}, ${w.imageUrl}, ${shots}::jsonb,
             ${w.craftVideoUrl}, ${publish ? new Date().toISOString() : null}, ${w.releaseAt ?? null})
           returning id`,
     ]);

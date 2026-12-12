@@ -20,7 +20,7 @@ export default async function CollectorProfilePage() {
   await requireSignIn("/collector/profile");
   const profile = await ensureCurrentProfile();
   if (!profile) redirect("/onboarding");
-  const posts = await getPostsByAuthor(profile.userId);
+  const posts = await getPostsByAuthor(profile.userId, 50, profile.userId);
 
   return (
     <div className="mx-auto max-w-[760px] px-4 py-6 pb-28 sm:px-6 lg:px-8 lg:py-8 lg:pb-10">

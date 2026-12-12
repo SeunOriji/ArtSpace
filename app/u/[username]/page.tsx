@@ -38,10 +38,10 @@ export default async function PublicProfilePage({ params }: Props) {
   const { userId } = await auth();
   const profile = await getProfileByUsername(username, userId);
   if (!profile) notFound();
-  const posts = await getPostsByAuthor(profile.userId);
+  const posts = await getPostsByAuthor(profile.userId, 50, userId);
   const works =
     profile.role === "artist"
-      ? (await getArtworksByArtist(profile.userId, null)).filter((w) => w.status !== "draft")
+      ? (await getArtworksByArtist(profile.userId, userId)).filter((w) => w.status !== "draft")
       : [];
   const isOwner = userId === profile.userId;
   const ownPage = profile.role === "collector" ? "/collector/profile" : "/dashboard/portfolio";

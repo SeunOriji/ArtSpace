@@ -86,9 +86,12 @@ export const getProfileById = cache(async (userId: string) => {
   return rows[0] ? toProfile(rows[0]) : null;
 });
 
-export async function getPostsByAuthor(userId: string, limit = 50) {
+export async function getPostsByAuthor(userId: string, limit = 50, viewerId: string | null = null) {
+  // Mature posts are only for their author and people who confirmed they are 18+ (Terms 5.3).
   const rows = await db()`
-    select * from posts where author_id = ${userId} and hidden_at is null order by created_at desc limit ${limit}`;
+    select * from posts where author_id = ${userId} and hidden_at is null
+      and (not mature or author_id = ${viewerId} or exists (select 1 from adult_confirmations where user_id = ${viewerId}))
+    order by created_at desc limit ${limit}`;
   return rows.map(toPost);
 }
 

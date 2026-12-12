@@ -32,6 +32,7 @@ export interface ArtworkRecord {
   editionSize: number | null;
   editionsSold: number;
   forSale: boolean;
+  mature: boolean;
   price: number | null;
   imageUrl: string;
   processShots: ProcessShot[];
@@ -66,6 +67,7 @@ function toArtwork(r: Row): ArtworkRecord {
     editionSize: (r.edition_size as number | null) ?? null,
     editionsSold: r.editions_sold as number,
     forSale: r.for_sale as boolean,
+    mature: r.mature === true,
     price: r.price === null ? null : Number(r.price),
     imageUrl: r.image_url as string,
     processShots: (r.process_shots as ProcessShot[]) ?? [],
@@ -84,7 +86,7 @@ function toArtwork(r: Row): ArtworkRecord {
 
 // Columns visitors may read (row-level security picks the rows).
 const COLUMNS = `a.id, a.artist_id, a.status, a.title, a.description, a.medium, a.materials, a.year,
-  a.dimensions, a.edition_size, a.editions_sold, a.for_sale, a.price, a.image_url, a.process_shots,
+  a.dimensions, a.edition_size, a.editions_sold, a.for_sale, a.mature, a.price, a.image_url, a.process_shots,
   a.craft_video_url, a.created_at, a.published_at, a.release_at, p.display_name, p.username, p.location,
   (select count(*) from work_likes l where l.work_id = a.id) as like_count,
   (select count(*) from work_comments c where c.work_id = a.id) as comment_count,
