@@ -1,4 +1,5 @@
 import { sendQueued } from "@/lib/email";
+import { restoreCountered } from "@/lib/counter-notice";
 import { queueDueReminders } from "@/lib/notify";
 import { pruneRateHits } from "@/lib/rate-limit";
 
@@ -16,7 +17,9 @@ export async function GET(request: Request) {
     return new Response("Unauthorized", { status: 401 });
   }
   const reminders = await queueDueReminders();
+  // Work taken down after a copyright notice comes back once its counter-notice has waited 14 days (Terms 12.8).
+  const restored = await restoreCountered().catch(() => 0);
   const result = await sendQueued();
   await pruneRateHits().catch(() => {});
-  return Response.json({ reminders, ...result });
+  return Response.json({ reminders, restored, ...result });
 }

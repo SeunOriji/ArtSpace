@@ -43,7 +43,7 @@ Version 1.0 · Effective [date]
 | Creating and running your Account, processing Orders, Commissions and payouts, and giving support | Performing our contract with you |
 | Verifying identity and authorship, preventing fraud and impersonation, and enforcing the Terms | Our legitimate interest in keeping the Platform safe and trustworthy, and our legal duties |
 | Keeping financial, tax and anti-money-laundering records, and responding to lawful requests from authorities | Our legal duties |
-| Scanning uploads for child sexual abuse material and other illegal content | Our legal duties and our legitimate interest in protecting Users |
+| Acting on Reports of child sexual abuse material and other illegal content | Our legal duties and our legitimate interest in protecting Users |
 | Showing Events near you | Your consent |
 | Sending marketing messages and non-essential cookies | Your consent |
 | Securing the Platform, fixing errors and improving the service | Our legitimate interest |
@@ -67,6 +67,7 @@ Version 1.0 · Effective [date]
 
 - **Payment and payout partners:** [names of payment partners], to take payments, hold Escrow and pay Artists.
 - **Identity verification:** ArtSpace staff check Verification documents ourselves. We do not currently send them to an outside verification provider. If we start to, we will name the provider here before we do.
+- **People in a copyright dispute:** if you send a counter-notice, your name, postal address and email go to the person who sent the copyright notice, as the law and Section 12.8 of the Terms require. If you send a copyright notice, your name, address and email go to the person whose content you reported if they counter it.
 - **Carriers:** the Artist's chosen carrier, for delivery only.
 - **Hosting, storage, security and communications providers:** Vercel (hosting and file storage), Neon (our database), Clerk (sign-in and account security) and Resend (email), to run the Platform and send emails.
 - **Professional advisers:** lawyers, auditors and insurers, where they need it to advise us.
@@ -110,19 +111,19 @@ Version 1.0 · Effective [date]
 
 **9.1** We protect personal data in these ways:
 
-- all data is encrypted in transit (TLS 1.2 or higher) and at rest (AES-256 or an equivalent standard);
-- multi-factor authentication is required for all staff and for all Artist and Gallery Accounts;
+- data is encrypted in transit (TLS), and our hosting and database providers encrypt it at rest;
+- 2-step sign-in is available to everyone and strongly recommended; ArtSpace will require it for staff and for Artist and Gallery Accounts once we switch the requirement on;
 - staff can open personal data only to the extent their role requires, and every staff member signs a confidentiality agreement;
-- an independent security test is carried out at least once every 12 months; and
-- encrypted backups are kept, and restoring them is tested at least once every 6 months.
+- we keep our software up to date and check it for known vulnerabilities; and
+- backups are kept with our database provider, and we check from time to time that we can restore from them.
 
 **9.2** If a personal data breach is likely to put people at risk, we will notify the Nigeria Data Protection Commission within 72 hours of becoming aware of it. We will tell affected Users without undue delay what happened, what data is involved and what they should do.
 
 ## 10. Automated decisions and scanning
 
-**10.1** Some of our checks are automated. We use automated tools to detect fraud and unusual log-ins, and to scan uploaded images and video for child sexual abuse material and Mature Content. An automated fraud check may restrict or suspend an Account.
+**10.1** Some of our checks are automated. We use automated tools to detect fraud, bots and unusual log-ins. We do not currently scan uploaded images and video automatically; we act on Reports from Users. An automated fraud check may restrict or suspend an Account.
 
-**10.2** You may ask for a person to review any decision made only by automated means. Write to [dpo@artspace.example] or use the appeal route in Section 13.8 of the Terms. Anything flagged by a scan is reviewed by a trained person before action is taken.
+**10.2** You may ask for a person to review any decision made only by automated means. Write to [dpo@artspace.example] or use the appeal route in Section 13.8 of the Terms. A person reviews every Report before we take action on Content or an Account.
 
 ## 11. Transfers outside your country
 

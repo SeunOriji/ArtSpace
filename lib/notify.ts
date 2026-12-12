@@ -504,6 +504,7 @@ export async function accountActioned(input: {
   if (action === "suspended") done.push(`Your account is suspended for ${days} days. You can't post, list, sell or message, and your work is hidden until it ends.`);
   if (action === "removed") done.push("Your account has been removed permanently, and you can't sign in.");
   if (input.copyrightStrike && !action) done.push("This counts as a copyright notice against your account. Three in 12 months means the account is removed.");
+  if (input.copyrightStrike) done.push("If you believe it was removed by mistake, you can also send a counter-notice at /counter-notice within 14 days.");
 
   const appealBy = new Date(Date.now() + APPEAL_DAYS * 864e5);
   return [
@@ -515,9 +516,50 @@ export async function accountActioned(input: {
         `What it was about: ${WHAT[input.kind] ?? "your account"}.`,
         ...(input.note ? [`The reviewer wrote: “${input.note}”`] : []),
         ...done,
-        `If you think this is a mistake, you can appeal once. Use the Contact page to find the appeals address and write to it by ${appealBy.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}, which is ${APPEAL_DAYS} days from this notice. A different reviewer will decide.`,
+        `If you think this is a mistake, you can appeal once, by ${appealBy.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}, which is ${APPEAL_DAYS} days from this notice. Sign in and use the appeal form. If your account was removed and you can't sign in, write to the appeals address on the Contact page. A different reviewer will decide, within 10 business days.`,
       ],
-      action: { label: "How to appeal", href: "/contact" },
+      action: { label: "Appeal this decision", href: "/appeal" },
     }),
   ];
+}
+
+/** Tells someone how their appeal came out (Terms 13.8). Sent even if they've switched notices off. */
+export async function appealDecided(appealId: string): Promise<Ids> {
+  const [a] = (await db()`select user_id, status, decision_note from appeals where id = ${appealId}`) as Record<string, unknown>[];
+  if (!a || a.status === "open") return [];
+  const upheld = a.status === "upheld";
+  return [
+    await queueEmail(a.user_id as string, "appeal-decided", `appeal-decided:${appealId}`, {
+      subject: upheld ? "Your appeal succeeded" : "A decision on your appeal",
+      heading: upheld ? "We reversed the decision" : "We reviewed your appeal",
+      paragraphs: [
+        upheld
+          ? "A different reviewer looked at your appeal and reversed the decision. The violation no longer counts against you, and anything we hid is visible again."
+          : "A different reviewer looked at your appeal and the original decision stands. This is final on ArtSpace, and it doesn't affect any legal rights you have.",
+        `The reviewer wrote: “${a.decision_note as string}”`,
+      ],
+      action: { label: "Open ArtSpace", href: "/" },
+    }),
+  ];
+}
+
+/** An artist's account was removed and their open orders were cancelled (Terms 13.3). Tells each buyer. */
+export async function ordersCancelledForRemoval(orderIds: string[]): Promise<Ids> {
+  const out: Ids = [];
+  for (const id of orderIds) {
+    const o = await orderRow(id);
+    if (!o) continue;
+    out.push(
+      await queueEmail(o.buyer_id as string, "order-removed", `order-removed:${o.id}`, {
+        subject: `Order ${o.number} was cancelled`,
+        heading: `Order ${o.number} was cancelled`,
+        paragraphs: [
+          `We cancelled your order for ${itemsLabel(o)} because the artist's account was removed from ArtSpace for breaking our rules.`,
+          "ArtSpace doesn't take payment for orders yet. If you already paid the artist directly, write to us through the Contact page and we'll help you get your money back.",
+        ],
+        action: { label: "Keep browsing", href: "/collector/marketplace" },
+      })
+    );
+  }
+  return out;
 }

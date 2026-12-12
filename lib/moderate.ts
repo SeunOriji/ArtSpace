@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { staffRole } from "@/lib/staff-role";
-import { accountActioned, notifyAfter, reportDecided } from "@/lib/notify";
+import { accountActioned, notifyAfter, ordersCancelledForRemoval, reportDecided } from "@/lib/notify";
 import { COPYRIGHT_STRIKES_TO_REMOVE, conductStep, type AccountAction, type ReportCategory } from "@/lib/moderation";
 
 /** `warning` means it worked but something needs a follow-up by hand. */
@@ -123,6 +123,19 @@ export async function applyDecision(
     }
   }
 
+  // A removed artist's orders that haven't shipped are cancelled and the buyers told (Terms 13.3).
+  let cancelledOrders: string[] = [];
+  if (apply === "removed" && targetUser) {
+    try {
+      cancelledOrders = ((await sql`
+        update orders set status = 'cancelled', cancelled_at = now()
+        where artist_id = ${targetUser} and status in ('awaiting_payment', 'paid') returning id`) as Row[]).map((o) => o.id as string);
+    } catch (err) {
+      console.error("[moderation] could not cancel orders", err);
+      warning += " Their open orders could not be cancelled automatically. Cancel them by hand.";
+    }
+  }
+
   // Other open reports about the same thing are settled by the same decision.
   const same = (await sql`
     update reports set status = 'actioned', decided_by = ${staff.id}, decided_at = now(),
@@ -143,6 +156,7 @@ export async function applyDecision(
           copyrightStrike: track === "copyright",
         })
       : []),
+    ...(await ordersCancelledForRemoval(cancelledOrders)),
     ...(await reportDecided(reportId)),
     ...(await Promise.all(same.map((x) => reportDecided(x.id as string)))).flat(),
   ]);

@@ -28,6 +28,7 @@ export async function getStaffCounts() {
   const [row] = (await db()`
     select (select count(*) from reports where status = 'open') as reports,
            (select count(*) from reports where status = 'open' and due_at < now()) as overdue,
-           (select count(*) from verification_requests where status = 'in_review') as verification`) as Record<string, unknown>[];
-  return { reports: Number(row.reports), overdue: Number(row.overdue), verification: Number(row.verification) };
+           (select count(*) from verification_requests where status = 'in_review') as verification,
+           (select count(*) from appeals where status = 'open') as appeals`) as Record<string, unknown>[];
+  return { reports: Number(row.reports), overdue: Number(row.overdue), verification: Number(row.verification), appeals: Number(row.appeals) };
 }

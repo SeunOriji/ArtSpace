@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BadgeCheck, Flag, LayoutDashboard, Users } from "lucide-react";
+import { BadgeCheck, Flag, LayoutDashboard, Scale, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Props {
   isOwner: boolean;
-  counts: { reports: number; overdue: number; verification: number };
+  counts: { reports: number; overdue: number; verification: number; appeals: number };
 }
 
 export function StaffNav({ isOwner, counts }: Props) {
@@ -15,6 +15,7 @@ export function StaffNav({ isOwner, counts }: Props) {
   const items = [
     { label: "Overview", href: "/staff", icon: LayoutDashboard, badge: 0, alert: false },
     { label: "Reports", href: "/staff/reports", icon: Flag, badge: counts.reports, alert: counts.overdue > 0 },
+    { label: "Appeals", href: "/staff/appeals", icon: Scale, badge: counts.appeals, alert: false },
     { label: "Verification", href: "/staff/verification", icon: BadgeCheck, badge: counts.verification, alert: false },
     ...(isOwner ? [{ label: "Team", href: "/staff/team", icon: Users, badge: 0, alert: false }] : []),
   ];

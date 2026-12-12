@@ -20,7 +20,7 @@ export async function setFollow(artistUsername: string, follow: boolean): Promis
   }
   if (!(await allow(userId, "follow"))) return { ok: false, error: SLOW_DOWN };
   await ensureCurrentProfile();
-  const [artist] = (await db()`select user_id, role from profiles where username = ${artistUsername.trim().toLowerCase()} and can_make(user_id)`) as Record<
+  const [artist] = (await db()`select user_id, role from profiles where username = ${artistUsername.trim().toLowerCase()} and can_make(user_id) and not has_blocked(user_id, ${userId})`) as Record<
     string,
     unknown
   >[];

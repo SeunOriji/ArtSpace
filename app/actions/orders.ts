@@ -146,8 +146,9 @@ export async function placeOrder(input: {
     `select a.id, a.artist_id, a.title, a.medium, a.materials, a.price, a.image_url, a.status, a.for_sale, a.release_at,
             a.edition_size, a.editions_sold, coalesce(nullif(p.display_name, ''), p.username) as artist_name
      from artworks a join profiles p on p.user_id = a.artist_id
-     where a.id = any($1::uuid[]) and a.hidden_at is null and can_make(a.artist_id)`,
-    [ids]
+     where a.id = any($1::uuid[]) and a.hidden_at is null and can_make(a.artist_id)
+       and not has_blocked(a.artist_id, $2)`,
+    [ids, userId]
   )) as Row[];
   if (works.length !== ids.length) return { ok: false, error: "Some works in your cart are no longer listed. Remove them and try again." };
   for (const w of works) {
@@ -303,7 +304,8 @@ export async function bookEvent(eventId: string, quantity: number, tier = ""): P
   const [event] = (await db()`
     select e.host_id, e.tiers, event_places_taken(e.id) as taken,
            (select quantity from event_bookings b where b.event_id = e.id and b.user_id = ${userId}) as mine
-    from events e where e.id = ${eventId} and e.status = 'published' and e.end_date >= current_date`) as Row[];
+    from events e where e.id = ${eventId} and e.status = 'published' and e.end_date >= current_date
+      and not has_blocked(e.host_id, ${userId})`) as Row[];
   if (!event) return { ok: false, error: "That event isn't taking bookings." };
   if (event.host_id === userId) return { ok: false, error: "You're hosting this event." };
   const tiers = (event.tiers as { name: string; available: number }[]) ?? [];

@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { requireSignIn } from "@/lib/auth";
 import { currentStaff, getStaffCounts } from "@/lib/staff";
 import { StaffNav } from "@/components/staff/staff-nav";
+import { twoStepRequired } from "@/lib/two-step";
+import { TwoStepRequired } from "@/components/security/two-step-required";
 
 export const metadata: Metadata = { title: { default: "Staff", template: "%s | ArtSpace staff" }, robots: { index: false } };
 
@@ -15,6 +17,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
   await requireSignIn("/staff");
   const staff = await currentStaff();
   if (!staff) notFound();
+  if (await twoStepRequired()) return <TwoStepRequired />;
   const counts = await getStaffCounts();
 
   return (

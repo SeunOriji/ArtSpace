@@ -196,31 +196,31 @@
 
 **6.1** What ArtSpace commits to. ArtSpace will:
 
-- encrypt all data in transit using TLS 1.2 or higher, and at rest using AES-256 or an equivalent standard;
+- encrypt data in transit using TLS, and rely on hosting and database providers that encrypt data at rest;
 - store Verification documents and videos in a separate, access-restricted system that only authorised Verification staff can open, log every access, and review who has access at least once every 3 months;
-- require multi-factor authentication for all staff and for all Artist and Gallery Accounts;
+- offer 2-step sign-in to every User, and require it for staff and for Artist and Gallery Accounts from the date we switch the requirement on. Until then we strongly recommend it;
 - never store full card numbers, because card payments are handled by payment partners that meet the PCI DSS standard;
-- lock an Account for 15 minutes after 5 failed login attempts, and apply rate limits and unusual-login detection;
-- scan all uploaded images and video for child sexual abuse material and for Mature Content, and refer anything flagged to trained human reviewers;
-- have an independent security test carried out at least once every 12 months;
+- use a sign-in provider that limits repeated failed log-in attempts and detects bots, and apply our own rate limits to actions such as posting, messaging, reporting and uploading;
+- act on every Report of child sexual abuse material within 12 hours, remove it, and refer it to the authorities as the law requires. We do not currently scan every upload automatically, so Reports from Users are an important way we find such material;
+- keep our software up to date, check it for known vulnerabilities, and welcome security reports under Section 6.7;
 - give staff access to personal data only to the extent their role requires, and require every staff member to sign a confidentiality agreement; and
-- keep encrypted backups and test restoring them at least once every 6 months.
+- keep backups with our database provider, and check that we can restore from them from time to time.
 
 **6.2** What you must do.
 
 - Use a strong password that you do not use on any other service.
-- Turn on multi-factor authentication. It is mandatory for Artist and Gallery Accounts, and for any Account at the time it changes its email address, mobile number or payout details.
+- Turn on 2-step sign-in. It will become mandatory for Artist and Gallery Accounts and for staff from the date we switch the requirement on, and we will tell you before then. Until payments are live there are no payout details to protect.
 - Never share your password or one-time codes with anyone. ArtSpace staff will never ask you for your password, a one-time code or a full card number, and anyone who does is committing Impersonation.
 - Log out of any shared or public device.
 - Communicate about Orders only inside the Platform and use only the official domain [artspace.example]. Treat any link or message that asks you to pay or log in somewhere else as a scam, and report it.
 
-**6.3** Payout security. The name on a payout account must be the Artist's verified legal name or registered business name. Payouts to a third party's account are not permitted. When payout details are added or changed, we will require multi-factor authentication, send notice by email and SMS, and hold all payouts to the new details for 72 hours.
+**6.3** Payout security. This Section applies from the date payments go live (see the notice at the start of Section 8). The name on a payout account must be the Artist's verified legal name or registered business name. Payouts to a third party's account are not permitted. When payout details are added or changed, we will require multi-factor authentication, send notice by email, and hold all payouts to the new details for 72 hours.
 
-**6.4** Shipping address security. The shipping address on an Order is the address the Buyer confirmed at checkout. An Artist must ship to that address only. A change of address after payment is valid only if the Buyer makes it in the Platform with multi-factor authentication and the Artist accepts it in the Platform. An Artist who ships to an address that was not recorded in this way bears the risk of loss.
+**6.4** Shipping address security. The shipping address on an Order is the address the Buyer confirmed at checkout. An Artist must ship to that address only. A change of address after payment is valid only if the Buyer makes it in the Platform and the Artist accepts it in the Platform. An Artist who ships to an address that was not recorded in this way bears the risk of loss.
 
 **6.5** Meeting in person. In-person handovers are allowed only for Orders placed on the Platform. Both parties must agree to the time and place in the Order-messaging channel, and both must confirm the handover in the Platform. We recommend a public place or a courier. ArtSpace does not supervise or verify the safety of any meeting. Report any threat or unsafe behaviour at or around a meeting to the police and to us.
 
-**6.6** Reporting a compromise. If you suspect anyone has accessed your Account, Verification documents or payout details without your permission, you must change your password at once and report it through the Secure my Account button or to [security@artspace.example], and in any case within 24 hours of finding out. We will lock the Account within 4 hours of receiving your report.
+**6.6** Reporting a compromise. If you suspect anyone has accessed your Account, Verification documents or payout details without your permission, you must change your password at once and report it to [security@artspace.example] within 24 hours of finding out. The Secure my Account button in Settings signs you out of every device at once. If you ask us to lock the Account, we will do so within 4 hours of receiving your report.
 
 **6.7** Responsible disclosure. If you find a security weakness, report it to [security@artspace.example]. You must not access more data than is needed to show the weakness, must not change or delete data, must not disrupt the Platform, and must not tell anyone else about the weakness until we have fixed it or 90 days have passed, whichever comes first. If you follow these rules, ArtSpace will not take action against you. This protection does not cover accessing other Users' personal data beyond what is needed to show the weakness, demanding payment, or breaking any other part of these Terms.
 
@@ -273,6 +273,8 @@
 
 ## 8. Buyer Terms: Payments, Escrow and Buyer Protection
 
+**Payments are not yet live.** At the date of these Terms, ArtSpace does not collect, hold or release money for Orders, Commissions or Events. A Buyer and an Artist arrange payment between themselves, and ArtSpace is not responsible for any payment made outside the Platform. Sections 6.3, 7 to 10 and 13.7 describe how Escrow, refunds, payouts and the dispute process will work from the date we switch on payments through a licensed payment partner. We will tell Users by email and on the Platform before that date, and until then the parts of those Sections that depend on Escrow do not apply.
+
 **8.1** Who you are buying from. A sale is a contract between the Buyer and the Artist. ArtSpace is not the seller. ArtSpace collects payment for the Artist, holds it in Escrow, and provides the dispute process in Section 9. Payment to ArtSpace or its payment partner discharges the Buyer's duty to pay the Artist.
 
 **8.2** Price shown is price paid. The total shown at checkout, including the Artwork price, shipping, taxes and any Buyer fee, is the total you will pay. We will not add any charge after you pay. If the checkout currency is converted, the exchange rate is shown before you pay.
@@ -314,7 +316,7 @@ If you open a dispute in the Inspection Period, release is paused until the disp
 
 **9.4** Valid tracking. A tracking number is valid only if the carrier's system shows the parcel as accepted or collected within 24 hours of the upload. Uploading a false, borrowed or unrelated tracking number is fraud under Section 13.3(h).
 
-**9.5** Updates. We will send the Buyer tracking updates by email and SMS and we will show them in the Order.
+**9.5** Updates. We will send the Buyer tracking updates by email and we will show them in the Order.
 
 **9.6** Grounds for a dispute. A Buyer may open a dispute on one of these grounds only:
 
@@ -460,7 +462,7 @@ If a violation caused serious harm to another person, we may start at a later st
 
 **13.6** Written notice. When we decide, we will send the User a written notice that states the provision breached, the Content or conduct involved, the action taken, how to appeal, and the deadline for appealing. We may leave out information that would put a person at risk or would identify a reporter.
 
-**13.7** Funds after suspension or removal. Where an Account is suspended or removed:
+**13.7** Funds after suspension or removal. This Section applies from the date payments go live (see the notice at the start of Section 8); until then ArtSpace holds no money for Orders. Where an Account is suspended or removed:
 
 - (a) money in Escrow for an Order that cannot be completed is refunded to the Buyer;
 - (b) if no fraud is suspected, payouts for completed Orders are made to the verified payout account within 30 days;

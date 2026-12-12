@@ -164,6 +164,10 @@ export async function sendMessage(
     if (blocked) return { ok: false, error: blocked };
   }
   if (!(await allow(userId, "message"))) return { ok: false, error: SLOW_DOWN };
+  {
+    const [b] = (await db()`select conversation_blocked(${conversationId}) as blocked`) as Row[];
+    if (b?.blocked) return { ok: false, error: "You can't message this person." };
+  }
   try {
     const [rows] = await asUser(userId, (sql) => [
       sql`insert into messages (conversation_id, sender_id, body, shared_work_id)
@@ -205,7 +209,7 @@ export async function openConversation(
   if (!(await allow(userId, "conversation"))) return { ok: false, error: SLOW_DOWN };
   const handle = username.trim().replace(/^@/, "").toLowerCase();
   const [person] = (await db()`select user_id, username, display_name, avatar_url, role from profiles
-                              where username = ${handle} and can_make(user_id)`) as Row[];
+                              where username = ${handle} and can_make(user_id) and not blocked_between(user_id, ${userId})`) as Row[];
   if (!person)
     return {
       ok: false,
@@ -243,6 +247,7 @@ export async function searchPeople(query: string): Promise<Person[]> {
   const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const rows = (await db()`select user_id, username, display_name, avatar_url, role from profiles
                           where user_id <> ${userId} and role in ('artist', 'collector') and can_make(user_id)
+                            and not blocked_between(user_id, ${userId})
                             and (${q} = '' or username like ${like} or lower(display_name) like ${like})
                           order by (role = 'artist') desc, username
                           limit 20`) as Row[];

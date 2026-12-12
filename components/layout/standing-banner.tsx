@@ -24,8 +24,8 @@ export async function StandingBanner() {
       {s.note && <p className="mt-0.5 text-foreground-muted">The reviewer wrote: “{s.note}”</p>}
       <p className="mt-0.5 text-foreground-muted">
         If you think this is a mistake, you can appeal within {APPEAL_DAYS} days of the notice we emailed you.{" "}
-        <Link href="/contact" className="font-semibold text-accent hover:text-accent-hover">
-          How to appeal
+        <Link href="/appeal" className="font-semibold text-accent hover:text-accent-hover">
+          Appeal this decision
         </Link>
       </p>
     </div>
