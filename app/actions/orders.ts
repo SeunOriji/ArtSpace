@@ -304,7 +304,8 @@ export async function bookEvent(eventId: string, quantity: number, tier = ""): P
   const [event] = (await db()`
     select e.host_id, e.tiers, event_places_taken(e.id) as taken,
            (select quantity from event_bookings b where b.event_id = e.id and b.user_id = ${userId}) as mine
-    from events e where e.id = ${eventId} and e.status = 'published' and e.end_date >= current_date`) as Row[];
+    from events e where e.id = ${eventId} and e.status = 'published' and e.end_date >= current_date
+      and not has_blocked(e.host_id, ${userId})`) as Row[];
   if (!event) return { ok: false, error: "That event isn't taking bookings." };
   if (event.host_id === userId) return { ok: false, error: "You're hosting this event." };
   const tiers = (event.tiers as { name: string; available: number }[]) ?? [];

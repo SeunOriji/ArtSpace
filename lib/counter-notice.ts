@@ -40,7 +40,7 @@ export async function counterableDecisions(userId: string): Promise<CopyrightDec
 export async function fileCounterNotice(
   userId: string,
   input: { reportId: string; fullName: string; address: string; email: string; statement: string; agree: boolean }
-): Promise<{ ok: true; restoreAfter: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; restoreAfter: string | null } | { ok: false; error: string }> {
   const fullName = input.fullName.trim();
   const address = input.address.trim();
   const email = input.email.trim();
@@ -57,17 +57,19 @@ export async function fileCounterNotice(
     where id = ${input.reportId} and target_user_id = ${userId} and kind = 'copyright' and status = 'actioned'
       and decided_at > now() - make_interval(days => ${APPEAL_DAYS})`) as Row[];
   if (!r) return { ok: false, error: "That takedown can't be countered. It may be older than 14 days." };
-  const restoreAfter = new Date(Date.now() + WAIT_DAYS * 864e5).toISOString();
+  // 'infinity' means the claimant hasn't been told yet, so the work isn't restored. The 14 days start once they have been.
   const made = (await sql`
     insert into counter_notices (user_id, report_id, full_name, address, email, statement, restore_after)
-    values (${userId}, ${input.reportId}, ${fullName}, ${address}, ${email}, ${statement}, ${restoreAfter})
+    values (${userId}, ${input.reportId}, ${fullName}, ${address}, ${email}, ${statement}, 'infinity')
     on conflict (report_id) do nothing returning id`) as Row[];
   if (!made.length) return { ok: false, error: "You've already sent a counter-notice for this takedown." };
 
   // Forward it to whoever sent the copyright notice. Their email is the second part of what they gave us.
   const claimant = String(r.reporter_contact ?? "").split("|")[1]?.trim();
+  const restoreAfter = new Date(Date.now() + WAIT_DAYS * 864e5).toISOString();
+  let told = false;
   if (claimant && claimant.includes("@")) {
-    await sendDirect(claimant, `counter-notice:${made[0].id}`, {
+    told = await sendDirect(claimant, `counter-notice:${made[0].id}`, {
       subject: "A counter-notice about your copyright notice on ArtSpace",
       heading: "The person you reported says it was a mistake",
       paragraphs: [
@@ -78,7 +80,12 @@ export async function fileCounterNotice(
       ],
     });
   }
-  return { ok: true, restoreAfter };
+  if (told) {
+    await sql`update counter_notices set restore_after = ${restoreAfter} where id = ${made[0].id as string} and restore_after = 'infinity'`;
+    return { ok: true, restoreAfter };
+  }
+  // The email couldn't be sent (no address, or email is off). Staff forward it by hand and start the clock.
+  return { ok: true, restoreAfter: null };
 }
 
 /** Staff record that the person who sent the notice has started court proceedings, so the work stays down. */
@@ -129,4 +136,13 @@ export async function restoreCountered(): Promise<number> {
     });
   }
   return restored;
+}
+
+/** Staff have passed the counter-notice to the claimant by hand. The 14 days start now. */
+export async function startCounterNoticeClock(id: string): Promise<boolean> {
+  if (!UUID.test(id)) return false;
+  const done = (await db()`
+    update counter_notices set restore_after = now() + make_interval(days => ${WAIT_DAYS})
+    where id = ${id} and status = 'waiting' and restore_after = 'infinity' returning id`) as Row[];
+  return done.length > 0;
 }

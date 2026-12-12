@@ -38,8 +38,9 @@ export default async function StaffAppealsPage() {
     iDecidedOriginal: r.decided_by === staff.id,
   }));
   const counters = (await db()`
-    select c.id, c.full_name, c.email, c.statement, c.restore_after, p.username
-    from counter_notices c join profiles p on p.user_id = c.user_id
+    select c.id, c.full_name, c.email, c.statement, c.restore_after = 'infinity' as unsent, case when c.restore_after = 'infinity' then null else c.restore_after end as restore_at,
+           c.address, r.reporter_contact, p.username
+    from counter_notices c join profiles p on p.user_id = c.user_id join reports r on r.id = c.report_id
     where c.status = 'waiting' order by c.restore_after limit 40`) as Row[];
   const open = items.filter((i) => i.status === "open");
   const done = items.filter((i) => i.status !== "open");
@@ -61,7 +62,7 @@ export default async function StaffAppealsPage() {
         Counter-notices waiting <span className="text-foreground-subtle">({counters.length})</span>
       </h2>
       <p className="mt-1 max-w-2xl text-sm text-foreground-muted">
-        The work comes back on its date unless the person who sent the copyright notice tells us they&apos;ve started court proceedings. If they do, record it here.
+        The work comes back 14 days after the person who sent the copyright notice was told, unless they tell us they&apos;ve started court proceedings. If they do, record it here. If email is off, we can&apos;t tell them automatically: forward it by hand, then start the clock.
       </p>
       <div className="mt-3 flex flex-col gap-3">
         {counters.length === 0 ? (
@@ -75,7 +76,9 @@ export default async function StaffAppealsPage() {
               name={c.full_name as string}
               email={c.email as string}
               statement={c.statement as string}
-              restoreAfter={new Date(c.restore_after as string).toISOString()}
+              address={c.address as string}
+              claimant={String(c.reporter_contact ?? "")}
+              restoreAfter={c.restore_at ? new Date(c.restore_at as string).toISOString() : null}
             />
           ))
         )}

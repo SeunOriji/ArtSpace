@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { currentOwnerId, currentStaff, currentStaffId, staffRole } from "@/lib/staff";
 import { applyDecision } from "@/lib/moderate";
 import { decideAppeal, fileAppeal } from "@/lib/appeals";
-import { markCourtProceedings } from "@/lib/counter-notice";
+import { markCourtProceedings, startCounterNoticeClock } from "@/lib/counter-notice";
 import { notifyAfter, verificationDecided } from "@/lib/notify";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -118,4 +118,13 @@ export async function recordCourtProceedings(counterNoticeId: string): Promise<R
   const done = await markCourtProceedings(staffId, counterNoticeId);
   revalidatePath("/staff/appeals");
   return done ? { ok: true } : { ok: false, error: "That counter-notice was already settled. Refresh the page." };
+}
+
+/** Staff forwarded a counter-notice to the claimant by hand, so the 14-day wait starts now (Terms 12.8). */
+export async function recordCounterNoticeSent(counterNoticeId: string): Promise<Result> {
+  const staffId = await currentStaffId();
+  if (!staffId) return { ok: false, error: "Only ArtSpace staff can do that." };
+  const done = await startCounterNoticeClock(counterNoticeId);
+  revalidatePath("/staff/appeals");
+  return done ? { ok: true } : { ok: false, error: "That counter-notice was already started. Refresh the page." };
 }

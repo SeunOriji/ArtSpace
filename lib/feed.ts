@@ -45,7 +45,7 @@ export async function getFeed(viewerId: string | null, limit = 40, only?: string
     getPublishedArtworks(viewerId, limit, only),
     sql`select p.id, p.author_id, p.body, p.image_url, p.created_at, a.username, a.display_name, a.avatar_url, a.role
         from posts p join profiles a on a.user_id = p.author_id
-        where p.hidden_at is null and can_make(p.author_id)
+        where p.hidden_at is null and can_make(p.author_id) and not has_blocked(p.author_id, ${viewerId})
           and (${only ?? null}::text[] is null or p.author_id = any(${only ?? null}::text[]))
         order by p.created_at desc limit ${limit}` as Promise<Row[]>,
   ]);

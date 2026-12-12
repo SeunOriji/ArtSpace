@@ -22,7 +22,8 @@ import { hasBlocked } from "@/lib/blocks";
 type Props = { params: Promise<{ username: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const profile = await getProfileByUsername((await params).username);
+  const { userId } = await auth();
+  const profile = await getProfileByUsername((await params).username, userId);
   if (!profile) return { title: "Profile not found" };
   const name = profile.displayName || `@${profile.username}`;
   return {

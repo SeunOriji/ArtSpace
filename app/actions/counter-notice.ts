@@ -4,7 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { fileCounterNotice } from "@/lib/counter-notice";
 import { allow, SLOW_DOWN } from "@/lib/rate-limit";
 
-export type CounterState = { ok: boolean; error?: string; restoreAfter?: string };
+export type CounterState = { ok: boolean; error?: string; restoreAfter?: string | null };
 
 /** A person sends a counter-notice about a copyright takedown against them (Terms 12.8). */
 export async function submitCounterNotice(_prev: CounterState, form: FormData): Promise<CounterState> {

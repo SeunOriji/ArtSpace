@@ -16,7 +16,9 @@ export function CounterNoticeForm({ decisions }: { decisions: CopyrightDecision[
       <div role="status" className="mt-10 rounded-2xl border border-border bg-surface p-6">
         <h2 className="font-heading text-xl font-bold text-foreground">Counter-notice sent</h2>
         <p className="mt-2 text-[15px] text-foreground-muted">
-          We&apos;ve passed it on. If nothing changes, your work comes back on {state.restoreAfter ? day.format(new Date(state.restoreAfter)) : "day 14"}.
+          {state.restoreAfter
+            ? <>We&apos;ve passed it to the person who sent the notice. If nothing changes, your work comes back on {day.format(new Date(state.restoreAfter))}.</>
+            : <>We couldn&apos;t email the person who sent the notice, so our team will pass it on by hand. Your work comes back 14 days after they have been told, unless they report court proceedings.</>}
         </p>
       </div>
     );
@@ -44,6 +46,9 @@ export function CounterNoticeForm({ decisions }: { decisions: CopyrightDecision[
         </div>
       </fieldset>
       <div>
+        <p className="rounded-xl bg-surface-raised px-3.5 py-3 text-sm text-foreground-muted">
+          Your name, postal address and email will be sent to the person who reported your work, so they can respond or take you to court. Only send this if you are willing to share them.
+        </p>
         <label htmlFor="fullName" className={label}>Your full name</label>
         <input id="fullName" name="fullName" required maxLength={120} autoComplete="name" className={field} />
       </div>

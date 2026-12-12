@@ -67,6 +67,7 @@ Version 1.0 · Effective [date]
 
 - **Payment and payout partners:** [names of payment partners], to take payments, hold Escrow and pay Artists.
 - **Identity verification:** ArtSpace staff check Verification documents ourselves. We do not currently send them to an outside verification provider. If we start to, we will name the provider here before we do.
+- **People in a copyright dispute:** if you send a counter-notice, your name, postal address and email go to the person who sent the copyright notice, as the law and Section 12.8 of the Terms require. If you send a copyright notice, your name, address and email go to the person whose content you reported if they counter it.
 - **Carriers:** the Artist's chosen carrier, for delivery only.
 - **Hosting, storage, security and communications providers:** Vercel (hosting and file storage), Neon (our database), Clerk (sign-in and account security) and Resend (email), to run the Platform and send emails.
 - **Professional advisers:** lawyers, auditors and insurers, where they need it to advise us.
@@ -111,7 +112,7 @@ Version 1.0 · Effective [date]
 **9.1** We protect personal data in these ways:
 
 - data is encrypted in transit (TLS), and our hosting and database providers encrypt it at rest;
-- multi-factor authentication is required for all staff and for all Artist and Gallery Accounts;
+- 2-step sign-in is available to everyone and strongly recommended; ArtSpace will require it for staff and for Artist and Gallery Accounts once we switch the requirement on;
 - staff can open personal data only to the extent their role requires, and every staff member signs a confidentiality agreement;
 - we keep our software up to date and check it for known vulnerabilities; and
 - backups are kept with our database provider, and we check from time to time that we can restore from them.

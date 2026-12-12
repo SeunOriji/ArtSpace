@@ -3,7 +3,7 @@
 import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { decideAppealAction, recordCourtProceedings, recordEmailAppeal } from "@/app/actions/staff";
+import { decideAppealAction, recordCounterNoticeSent, recordCourtProceedings, recordEmailAppeal } from "@/app/actions/staff";
 
 export interface AppealItem {
   id: string;
@@ -149,16 +149,25 @@ export function EmailAppealForm() {
   );
 }
 
-export function CounterNoticeRow(props: { id: string; username: string; name: string; email: string; statement: string; restoreAfter: string }) {
+export function CounterNoticeRow(props: {
+  id: string;
+  username: string;
+  name: string;
+  email: string;
+  address: string;
+  statement: string;
+  claimant: string;
+  restoreAfter: string | null;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  function court() {
-    if (!window.confirm("Record that the claimant has started court proceedings? The work will stay down.")) return;
+  function run(fn: () => Promise<{ ok: true } | { ok: false; error: string }>, confirm?: string) {
+    if (confirm && !window.confirm(confirm)) return;
     setError(null);
     start(async () => {
-      const result = await recordCourtProceedings(props.id);
+      const result = await fn();
       if (!result.ok) return setError(result.error);
       router.refresh();
     });
@@ -175,12 +184,32 @@ export function CounterNoticeRow(props: { id: string; username: string; name: st
         </span>
       </p>
       <p className="mt-2 whitespace-pre-line rounded-xl bg-surface-raised px-3.5 py-3 text-foreground">{props.statement}</p>
-      <p className="mt-2 text-foreground-muted">Comes back on {new Date(props.restoreAfter).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</p>
+      {props.restoreAfter ? (
+        <p className="mt-2 text-foreground-muted">
+          Comes back on {new Date(props.restoreAfter).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.
+        </p>
+      ) : (
+        <div className="mt-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-3 text-foreground">
+          <p className="font-semibold">The claimant hasn&apos;t been told yet, so the work stays down.</p>
+          <p className="mt-1 text-foreground-muted">
+            Forward this counter-notice to the person who sent the notice ({props.claimant || "their details are missing"}): {props.name}, {props.address}, {props.email}.
+            Then start the 14 days.
+          </p>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => run(() => recordCounterNoticeSent(props.id))}
+            className="mt-2 rounded-xl bg-accent px-4 py-2 font-bold text-background transition-colors hover:bg-accent-hover disabled:opacity-60"
+          >
+            I&apos;ve forwarded it: start the 14 days
+          </button>
+        </div>
+      )}
       {error && <p role="alert" className="mt-2 text-red-400">{error}</p>}
       <button
         type="button"
         disabled={pending}
-        onClick={court}
+        onClick={() => run(() => recordCourtProceedings(props.id), "Record that the claimant has started court proceedings? The work will stay down.")}
         className="mt-3 rounded-xl border border-border px-4 py-2 font-semibold text-foreground transition-colors hover:bg-surface-raised disabled:opacity-60"
       >
         Claimant started court proceedings
