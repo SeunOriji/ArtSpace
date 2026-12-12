@@ -74,15 +74,17 @@ export async function applyDecision(
 
   const targetId = r.target_id as string;
   const hideable =
-    kind === "work" ? "artworks" : kind === "comment" ? "work_comments" : kind === "post" ? "posts" : kind === "copyright" && UUID.test(targetId) ? "artworks" : null;
+    kind === "work" ? "artworks" : kind === "comment" ? "work_comments" : kind === "post" ? "posts" : kind === "message" && UUID.test(targetId) ? "messages" : kind === "copyright" && UUID.test(targetId) ? "artworks" : null;
   let contentRemoved = false;
   try {
     if (hideable) {
       const hidden = (await (hideable === "artworks"
         ? sql`update artworks set hidden_at = now() where id = ${targetId}::uuid and hidden_at is null returning id`
-        : hideable === "posts"
-          ? sql`update posts set hidden_at = now() where id = ${targetId}::uuid and hidden_at is null returning id`
-          : sql`update work_comments set hidden_at = now() where id = ${targetId}::uuid and hidden_at is null returning id`)) as Row[];
+        : hideable === "messages"
+          ? sql`update messages set hidden_at = now() where id = ${targetId}::uuid and hidden_at is null returning id`
+          : hideable === "posts"
+            ? sql`update posts set hidden_at = now() where id = ${targetId}::uuid and hidden_at is null returning id`
+            : sql`update work_comments set hidden_at = now() where id = ${targetId}::uuid and hidden_at is null returning id`)) as Row[];
       contentRemoved = hidden.length > 0;
     }
     if (targetUser) {

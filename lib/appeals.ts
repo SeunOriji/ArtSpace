@@ -92,6 +92,7 @@ export async function reverseDecision(input: {
       if (kind === "work" || kind === "copyright") writes.push(sql`update artworks set hidden_at = null where id = ${targetId}::uuid`);
       else if (kind === "post") writes.push(sql`update posts set hidden_at = null where id = ${targetId}::uuid`);
       else if (kind === "comment") writes.push(sql`update work_comments set hidden_at = null where id = ${targetId}::uuid`);
+      else if (kind === "message") writes.push(sql`update messages set hidden_at = null where id = ${targetId}::uuid`);
     }
     await sql.transaction(writes);
   } catch (err) {
