@@ -15,7 +15,7 @@ export async function setFollow(artistUsername: string, follow: boolean): Promis
   if (!userId) return { ok: false, error: "Sign in to follow artists." };
   if (!(await allow(userId, "follow"))) return { ok: false, error: SLOW_DOWN };
   await ensureCurrentProfile();
-  const [artist] = (await db()`select user_id, role from profiles where username = ${artistUsername.trim().toLowerCase()}`) as Record<
+  const [artist] = (await db()`select user_id, role from profiles where username = ${artistUsername.trim().toLowerCase()} and can_make(user_id)`) as Record<
     string,
     unknown
   >[];

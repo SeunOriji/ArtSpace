@@ -196,7 +196,7 @@ export async function openConversation(
   if (!(await allow(userId, "conversation"))) return { ok: false, error: SLOW_DOWN };
   const handle = username.trim().replace(/^@/, "").toLowerCase();
   const [person] = (await db()`select user_id, username, display_name, avatar_url, role from profiles
-                              where username = ${handle}`) as Row[];
+                              where username = ${handle} and can_make(user_id)`) as Row[];
   if (!person)
     return {
       ok: false,
@@ -233,7 +233,7 @@ export async function searchPeople(query: string): Promise<Person[]> {
   const q = query.trim().replace(/^@/, "").toLowerCase().slice(0, 40);
   const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const rows = (await db()`select user_id, username, display_name, avatar_url, role from profiles
-                          where user_id <> ${userId} and role in ('artist', 'collector')
+                          where user_id <> ${userId} and role in ('artist', 'collector') and can_make(user_id)
                             and (${q} = '' or username like ${like} or lower(display_name) like ${like})
                           order by (role = 'artist') desc, username
                           limit 20`) as Row[];

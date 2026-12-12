@@ -157,7 +157,7 @@ export async function requestCommission(input: CommissionRequestInput): Promise<
 
   const handle = input.artistUsername.trim().toLowerCase();
   const [artist] = (await db()`select user_id, commission_settings from profiles
-                              where username = ${handle} and role = 'artist'`) as Row[];
+                              where username = ${handle} and role = 'artist' and can_make(user_id)`) as Row[];
   if (!artist) return { ok: false, error: "That artist couldn't be found." };
   if (artist.user_id === me?.userId || artist.user_id === userId) return { ok: false, error: "You can't commission yourself." };
   const settings = artist.commission_settings as CommissionSettings | null;
