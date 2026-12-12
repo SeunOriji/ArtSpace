@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { asUser, asViewer } from "@/lib/db";
 import { ensureCurrentProfile } from "@/lib/profiles";
 import { commented, notifyAfter } from "@/lib/notify";
+import { allow, SLOW_DOWN } from "@/lib/rate-limit";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -73,6 +74,7 @@ export async function reportWork(workId: string, reason = ""): Promise<Result> {
   if (!UUID.test(workId)) return { ok: false, error: "That work doesn't exist." };
   const userId = await signedInUser();
   if (!userId) return { ok: false, error: "Sign in first." };
+  if (!(await allow(userId, "report"))) return { ok: false, error: SLOW_DOWN };
   try {
     await asUser(userId, (sql) => [
       sql`insert into work_reports (user_id, work_id, reason) values (${userId}, ${workId}, ${reason.slice(0, 500)})
@@ -118,6 +120,7 @@ export async function addComment(
   if (!UUID.test(workId)) return { ok: false, error: "That work doesn't exist." };
   const userId = await signedInUser();
   if (!userId) return { ok: false, error: "Sign in to comment." };
+  if (!(await allow(userId, "comment"))) return { ok: false, error: SLOW_DOWN };
   try {
     await asUser(userId, (sql) => [
       sql`insert into work_comments (work_id, author_id, body) values (${workId}, ${userId}, ${body})`,

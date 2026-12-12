@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { getProfileById } from "@/lib/profiles";
 import { IMAGE_MAX_BYTES, IMAGE_TYPES, VIDEO_MAX_BYTES, VIDEO_TYPES, uploadPrefix, type UploadFolder } from "@/lib/uploads";
+import { allow, SLOW_DOWN } from "@/lib/rate-limit";
 
 const FOLDERS: UploadFolder[] = ["posts", "avatars", "covers", "works", "events"];
 
@@ -21,6 +22,7 @@ export async function POST(request: Request) {
       onBeforeGenerateToken: async (pathname) => {
         const { userId } = await auth();
         if (!userId) throw new Error("Sign in to upload photos.");
+        if (!(await allow(userId, "upload"))) throw new Error(SLOW_DOWN);
         if (!(await getProfileById(userId))) throw new Error("Finish setting up your account first.");
         const inOwnFolder = FOLDERS.some((f) => pathname.startsWith(uploadPrefix(f, userId)));
         if (!inOwnFolder || pathname.includes("..")) throw new Error("Photos can only go in your own folder.");

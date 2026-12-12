@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { auth } from "@clerk/nextjs/server";
 import { put } from "@vercel/blob";
 import { getProfileById } from "@/lib/profiles";
+import { allow, SLOW_DOWN } from "@/lib/rate-limit";
 
 /** Kept under the 4.5MB request limit on Vercel; the browser shrinks photos before sending. */
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
   if (!userId) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   if ((await getProfileById(userId))?.role !== "artist")
     return NextResponse.json({ error: "Only artists can be verified." }, { status: 403 });
+  if (!(await allow(userId, "verification"))) return NextResponse.json({ error: SLOW_DOWN }, { status: 429 });
   const storeId = process.env.PRIVATE_STORE_ID;
   if (!storeId) return NextResponse.json({ error: "Document uploads aren't set up on this server." }, { status: 503 });
 

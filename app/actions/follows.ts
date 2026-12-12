@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { asUser, db } from "@/lib/db";
 import { ensureCurrentProfile } from "@/lib/profiles";
 import { followed, notifyAfter } from "@/lib/notify";
+import { allow, SLOW_DOWN } from "@/lib/rate-limit";
 
 type Result = { ok: true; followers: number } | { ok: false; error: string };
 
@@ -12,6 +13,7 @@ type Result = { ok: true; followers: number } | { ok: false; error: string };
 export async function setFollow(artistUsername: string, follow: boolean): Promise<Result> {
   const { userId } = await auth();
   if (!userId) return { ok: false, error: "Sign in to follow artists." };
+  if (!(await allow(userId, "follow"))) return { ok: false, error: SLOW_DOWN };
   await ensureCurrentProfile();
   const [artist] = (await db()`select user_id, role from profiles where username = ${artistUsername.trim().toLowerCase()}`) as Record<
     string,

@@ -8,6 +8,7 @@ import { ensureCurrentProfile } from "@/lib/profiles";
 import { booked, newOrders, notifyAfter, orderChanged } from "@/lib/notify";
 import { MEDIUMS, editionLabel, type Medium } from "@/lib/artworks-db";
 import { PROMO_CODES, SHIPPING_PER_ITEM } from "@/lib/pricing";
+import { allow, SLOW_DOWN } from "@/lib/rate-limit";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -125,6 +126,7 @@ export async function placeOrder(input: {
 }): Promise<{ ok: true; orders: PlacedOrder[] } | { ok: false; error: string }> {
   const { userId } = await auth();
   if (!userId) return { ok: false, error: "Sign in to check out." };
+  if (!(await allow(userId, "order"))) return { ok: false, error: SLOW_DOWN };
   await ensureCurrentProfile();
   const ids = Array.from(new Set(input.workIds)).filter((id) => UUID.test(id));
   if (ids.length === 0) return { ok: false, error: "Your cart has no works that can be bought yet." };
@@ -282,6 +284,7 @@ export async function getMyBookings(): Promise<Record<string, { quantity: number
 export async function bookEvent(eventId: string, quantity: number, tier = ""): Promise<Result> {
   const { userId } = await auth();
   if (!userId) return { ok: false, error: "Sign in to book." };
+  if (!(await allow(userId, "booking"))) return { ok: false, error: SLOW_DOWN };
   await ensureCurrentProfile();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(eventId)) {
     return { ok: false, error: "That event doesn't exist." };
