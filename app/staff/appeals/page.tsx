@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { currentStaff } from "@/lib/staff";
 import { AppealCard, EmailAppealForm, type AppealItem } from "@/components/staff/appeal-card";
 import { CATEGORY_LABEL, type ReportCategory } from "@/lib/moderation";
+import { CounterNoticeRow } from "@/components/staff/appeal-card";
 
 export const metadata: Metadata = { title: "Appeals" };
 type Row = Record<string, unknown>;
@@ -36,6 +37,10 @@ export default async function StaffAppealsPage() {
     mine: r.user_id === staff.id,
     iDecidedOriginal: r.decided_by === staff.id,
   }));
+  const counters = (await db()`
+    select c.id, c.full_name, c.email, c.statement, c.restore_after, p.username
+    from counter_notices c join profiles p on p.user_id = c.user_id
+    where c.status = 'waiting' order by c.restore_after limit 40`) as Row[];
   const open = items.filter((i) => i.status === "open");
   const done = items.filter((i) => i.status !== "open");
 
@@ -51,6 +56,29 @@ export default async function StaffAppealsPage() {
       </h2>
       <div className="mt-3 flex flex-col gap-4">
         {open.length === 0 ? <p className="text-sm text-foreground-muted">No appeals waiting.</p> : open.map((i) => <AppealCard key={i.id} appeal={i} />)}
+      </div>
+      <h2 className="mt-10 font-heading text-lg font-bold text-foreground">
+        Counter-notices waiting <span className="text-foreground-subtle">({counters.length})</span>
+      </h2>
+      <p className="mt-1 max-w-2xl text-sm text-foreground-muted">
+        The work comes back on its date unless the person who sent the copyright notice tells us they&apos;ve started court proceedings. If they do, record it here.
+      </p>
+      <div className="mt-3 flex flex-col gap-3">
+        {counters.length === 0 ? (
+          <p className="text-sm text-foreground-muted">None waiting.</p>
+        ) : (
+          counters.map((c) => (
+            <CounterNoticeRow
+              key={c.id as string}
+              id={c.id as string}
+              username={c.username as string}
+              name={c.full_name as string}
+              email={c.email as string}
+              statement={c.statement as string}
+              restoreAfter={new Date(c.restore_after as string).toISOString()}
+            />
+          ))
+        )}
       </div>
       <h2 className="mt-10 font-heading text-lg font-bold text-foreground">Record an appeal sent by email</h2>
       <p className="mt-1 text-sm text-foreground-muted">For someone whose account was removed and who can&apos;t sign in. It&apos;s filed against their latest decision.</p>

@@ -3,7 +3,7 @@
 import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { decideAppealAction, recordEmailAppeal } from "@/app/actions/staff";
+import { decideAppealAction, recordCourtProceedings, recordEmailAppeal } from "@/app/actions/staff";
 
 export interface AppealItem {
   id: string;
@@ -146,5 +146,45 @@ export function EmailAppealForm() {
         Record appeal
       </button>
     </form>
+  );
+}
+
+export function CounterNoticeRow(props: { id: string; username: string; name: string; email: string; statement: string; restoreAfter: string }) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  function court() {
+    if (!window.confirm("Record that the claimant has started court proceedings? The work will stay down.")) return;
+    setError(null);
+    start(async () => {
+      const result = await recordCourtProceedings(props.id);
+      if (!result.ok) return setError(result.error);
+      router.refresh();
+    });
+  }
+
+  return (
+    <article className="rounded-2xl border border-border bg-surface p-5 text-sm">
+      <p className="font-semibold text-foreground">
+        <Link href={`/u/${props.username}`} className="hover:text-accent">
+          @{props.username}
+        </Link>{" "}
+        <span className="font-normal text-foreground-muted">
+          ({props.name}, {props.email})
+        </span>
+      </p>
+      <p className="mt-2 whitespace-pre-line rounded-xl bg-surface-raised px-3.5 py-3 text-foreground">{props.statement}</p>
+      <p className="mt-2 text-foreground-muted">Comes back on {new Date(props.restoreAfter).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</p>
+      {error && <p role="alert" className="mt-2 text-red-400">{error}</p>}
+      <button
+        type="button"
+        disabled={pending}
+        onClick={court}
+        className="mt-3 rounded-xl border border-border px-4 py-2 font-semibold text-foreground transition-colors hover:bg-surface-raised disabled:opacity-60"
+      >
+        Claimant started court proceedings
+      </button>
+    </article>
   );
 }

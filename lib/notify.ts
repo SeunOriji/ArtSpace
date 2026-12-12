@@ -504,6 +504,7 @@ export async function accountActioned(input: {
   if (action === "suspended") done.push(`Your account is suspended for ${days} days. You can't post, list, sell or message, and your work is hidden until it ends.`);
   if (action === "removed") done.push("Your account has been removed permanently, and you can't sign in.");
   if (input.copyrightStrike && !action) done.push("This counts as a copyright notice against your account. Three in 12 months means the account is removed.");
+  if (input.copyrightStrike) done.push("If you believe it was removed by mistake, you can also send a counter-notice at /counter-notice within 14 days.");
 
   const appealBy = new Date(Date.now() + APPEAL_DAYS * 864e5);
   return [
@@ -540,4 +541,25 @@ export async function appealDecided(appealId: string): Promise<Ids> {
       action: { label: "Open ArtSpace", href: "/" },
     }),
   ];
+}
+
+/** An artist's account was removed and their open orders were cancelled (Terms 13.3). Tells each buyer. */
+export async function ordersCancelledForRemoval(orderIds: string[]): Promise<Ids> {
+  const out: Ids = [];
+  for (const id of orderIds) {
+    const o = await orderRow(id);
+    if (!o) continue;
+    out.push(
+      await queueEmail(o.buyer_id as string, "order-removed", `order-removed:${o.id}`, {
+        subject: `Order ${o.number} was cancelled`,
+        heading: `Order ${o.number} was cancelled`,
+        paragraphs: [
+          `We cancelled your order for ${itemsLabel(o)} because the artist's account was removed from ArtSpace for breaking our rules.`,
+          "ArtSpace doesn't take payment for orders yet. If you already paid the artist directly, write to us through the Contact page and we'll help you get your money back.",
+        ],
+        action: { label: "Keep browsing", href: "/collector/marketplace" },
+      })
+    );
+  }
+  return out;
 }

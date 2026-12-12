@@ -57,6 +57,61 @@ export async function fileAppeal(userId: string, reportId: string, message: stri
 }
 
 /**
+ * Undoes a moderation decision: the strike stops counting, hidden content comes back, standing is recalculated from
+ * whatever restrictions are still valid, and a removed account may sign in again. Used when an appeal succeeds and
+ * when a counter-notice stands (Terms 12.8, 13.8).
+ */
+export async function reverseDecision(input: {
+  reportId: string;
+  userId: string;
+  staffId: string;
+  note: string;
+  kind: string;
+  targetId: string;
+  category: string;
+}): Promise<Result> {
+  const sql = db();
+  const { reportId, userId, staffId, note, kind, targetId, category } = input;
+  const [{ status: before }] = (await sql`select status from profiles where user_id = ${userId}`) as { status: string }[];
+  try {
+    const writes = [
+      sql`update moderation_actions set strike = false where report_id = ${reportId}`,
+      sql`insert into moderation_actions (report_id, staff_id, user_id, action, track, strike, category, note)
+          values (${reportId}, ${staffId}, ${userId}, 'reinstated', ${category === "copyright" ? "copyright" : "conduct"}, false, ${category}, ${note})`,
+      // Standing is whatever restriction is still valid once this one stops counting.
+      sql`update profiles set
+            status = coalesce((select action from moderation_actions where user_id = ${userId} and strike
+                                 and action in ('limited', 'suspended', 'removed') and (action = 'removed' or until > now())
+                               order by case action when 'removed' then 3 when 'suspended' then 2 else 1 end desc limit 1), 'active'),
+            status_until = (select until from moderation_actions where user_id = ${userId} and strike
+                              and action in ('limited', 'suspended', 'removed') and (action = 'removed' or until > now())
+                            order by case action when 'removed' then 3 when 'suspended' then 2 else 1 end desc limit 1)
+          where user_id = ${userId}`,
+    ];
+    if (UUID.test(targetId)) {
+      if (kind === "work" || kind === "copyright") writes.push(sql`update artworks set hidden_at = null where id = ${targetId}::uuid`);
+      else if (kind === "post") writes.push(sql`update posts set hidden_at = null where id = ${targetId}::uuid`);
+      else if (kind === "comment") writes.push(sql`update work_comments set hidden_at = null where id = ${targetId}::uuid`);
+    }
+    await sql.transaction(writes);
+  } catch (err) {
+    console.error("[moderation] could not reverse decision", err);
+    return { ok: false, error: "Couldn't reverse that decision. Nothing was changed; try again." };
+  }
+  const [{ status: after }] = (await sql`select status from profiles where user_id = ${userId}`) as { status: string }[];
+  if (before === "removed" && after !== "removed") {
+    try {
+      const { clerkClient } = await import("@clerk/nextjs/server");
+      await (await clerkClient()).users.unbanUser(userId);
+    } catch (err) {
+      console.error("[moderation] could not unban in Clerk", err);
+      return { ok: true, warning: "The account is restored here, but allowing sign-in in Clerk failed. Unban them in the Clerk dashboard." };
+    }
+  }
+  return { ok: true };
+}
+
+/**
  * Staff decide an appeal. A reviewer who took part in the original decision, or who is the person appealing, can't decide it.
  * Upholding it reverses the decision: the strike stops counting, hidden content comes back, standing is recalculated from
  * what's left, and a removed account is allowed to sign in again.
@@ -83,47 +138,20 @@ export async function decideAppeal(staffId: string, appealId: string, decision: 
 
   let warning = "";
   if (decision === "uphold") {
-    const userId = a.user_id as string;
-    const targetId = a.target_id as string;
-    const kind = a.kind as string;
-    const reportId = a.report_id as string;
-    const [{ status: before }] = (await sql`select status from profiles where user_id = ${userId}`) as { status: string }[];
-    try {
-      const writes = [
-        sql`update moderation_actions set strike = false where report_id = ${reportId}`,
-        sql`insert into moderation_actions (report_id, staff_id, user_id, action, track, strike, category, note)
-            values (${reportId}, ${staffId}, ${userId}, 'reinstated', ${a.category === "copyright" ? "copyright" : "conduct"}, false, ${a.category as string}, ${clean})`,
-        // Standing is whatever restriction is still valid once this one stops counting.
-        sql`update profiles set
-              status = coalesce((select action from moderation_actions where user_id = ${userId} and strike
-                                   and action in ('limited', 'suspended', 'removed') and (action = 'removed' or until > now())
-                                 order by case action when 'removed' then 3 when 'suspended' then 2 else 1 end desc limit 1), 'active'),
-              status_until = (select until from moderation_actions where user_id = ${userId} and strike
-                                and action in ('limited', 'suspended', 'removed') and (action = 'removed' or until > now())
-                              order by case action when 'removed' then 3 when 'suspended' then 2 else 1 end desc limit 1)
-            where user_id = ${userId}`,
-      ];
-      if (UUID.test(targetId)) {
-        if (kind === "work" || kind === "copyright") writes.push(sql`update artworks set hidden_at = null where id = ${targetId}::uuid`);
-        else if (kind === "post") writes.push(sql`update posts set hidden_at = null where id = ${targetId}::uuid`);
-        else if (kind === "comment") writes.push(sql`update work_comments set hidden_at = null where id = ${targetId}::uuid`);
-      }
-      await sql.transaction(writes);
-    } catch (err) {
+    const res = await reverseDecision({
+      reportId: a.report_id as string,
+      userId: a.user_id as string,
+      staffId,
+      note: clean,
+      kind: a.kind as string,
+      targetId: a.target_id as string,
+      category: a.category as string,
+    });
+    if (!res.ok) {
       await sql`update appeals set status = 'open', decided_by = null, decided_at = null, decision_note = '' where id = ${appealId}`;
-      console.error("[appeals] could not reverse decision", err);
-      return { ok: false, error: "Couldn't reverse that decision. Nothing was changed; try again." };
+      return res;
     }
-    const [{ status: after }] = (await sql`select status from profiles where user_id = ${userId}`) as { status: string }[];
-    if (before === "removed" && after !== "removed") {
-      try {
-        const { clerkClient } = await import("@clerk/nextjs/server");
-        await (await clerkClient()).users.unbanUser(userId);
-      } catch (err) {
-        console.error("[appeals] could not unban in Clerk", err);
-        warning = "The account is restored here, but allowing sign-in in Clerk failed. Unban them in the Clerk dashboard.";
-      }
-    }
+    warning = res.warning ?? "";
   }
 
   notifyAfter(() => appealDecided(appealId));

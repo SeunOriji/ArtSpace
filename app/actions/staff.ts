@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { currentOwnerId, currentStaff, currentStaffId, staffRole } from "@/lib/staff";
 import { applyDecision } from "@/lib/moderate";
 import { decideAppeal, fileAppeal } from "@/lib/appeals";
+import { markCourtProceedings } from "@/lib/counter-notice";
 import { notifyAfter, verificationDecided } from "@/lib/notify";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -108,4 +109,13 @@ export async function recordEmailAppeal(username: string, message: string): Prom
   const result = await fileAppeal(person.user_id, r.id, message);
   revalidatePath("/staff/appeals");
   return result;
+}
+
+/** The person who sent a copyright notice told us they've started court proceedings, so the work stays down (Terms 12.8). */
+export async function recordCourtProceedings(counterNoticeId: string): Promise<Result> {
+  const staffId = await currentStaffId();
+  if (!staffId) return { ok: false, error: "Only ArtSpace staff can do that." };
+  const done = await markCourtProceedings(staffId, counterNoticeId);
+  revalidatePath("/staff/appeals");
+  return done ? { ok: true } : { ok: false, error: "That counter-notice was already settled. Refresh the page." };
 }
