@@ -493,7 +493,7 @@ If a violation caused serious harm to another person, we may start at a later st
 
 **14.7** Buyers' details given to Artists. An Artist receives a Buyer's name, delivery address and phone number only to ship that Order. The Artist must not use these details for any other purpose, must not share them, and must delete them within 12 months after delivery unless the law requires the Artist to keep them. Misusing them is a breach of Section 4.3(f).
 
-**14.8** Transfers abroad. We store personal data in [location]. When we transfer it to another country, we do so only with the safeguards that the law requires.
+**14.8** Transfers abroad. Our database is in the United Kingdom (London), and our providers may process personal data in the United States and other countries. When we transfer it to another country, we do so only with the safeguards that the law requires.
 
 **14.9** Your rights. You may ask us to give you a copy of your personal data, to correct it, to delete it, to restrict or stop using it, to give it to you or another provider in a usable format, or to review by a person any decision made only by automated means, such as a fraud decision that suspended your Account. You may withdraw any consent at any time. Write to [dpo@artspace.example]. We will reply within 30 days, and we do not charge for this. We may ask you to prove who you are, and we may refuse to delete data that we must keep under 14.5. You may also complain to the Nigeria Data Protection Commission or to the data protection authority in your country.
 
