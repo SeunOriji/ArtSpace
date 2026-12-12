@@ -1,23 +1,33 @@
 import "server-only";
 import { auth } from "@clerk/nextjs/server";
-import { getProfileById } from "@/lib/profiles";
+import { db } from "@/lib/db";
+import { staffRole, type StaffRole } from "@/lib/staff-role";
 
-/**
- * ArtSpace staff: the Clerk user ids listed in `STAFF_USER_IDS` (comma-separated), plus anyone
- * whose profile role is "admin". Staff review verification requests at /staff/verification.
- */
-export async function isStaff(userId: string | null | undefined): Promise<boolean> {
-  if (!userId) return false;
-  const listed = (process.env.STAFF_USER_IDS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (listed.includes(userId)) return true;
-  return (await getProfileById(userId))?.role === "admin";
+export { staffRole, isStaff, type StaffRole } from "@/lib/staff-role";
+
+/** The signed-in staff member, or null for everyone else. */
+export async function currentStaff(): Promise<{ id: string; role: StaffRole } | null> {
+  const { userId } = await auth();
+  const role = await staffRole(userId);
+  return userId && role ? { id: userId, role } : null;
 }
 
 /** The signed-in staff member's id, or null for everyone else. */
 export async function currentStaffId(): Promise<string | null> {
-  const { userId } = await auth();
-  return (await isStaff(userId)) ? userId : null;
+  return (await currentStaff())?.id ?? null;
+}
+
+/** The signed-in owner's id, or null. Only owners manage who else is staff. */
+export async function currentOwnerId(): Promise<string | null> {
+  const staff = await currentStaff();
+  return staff?.role === "owner" ? staff.id : null;
+}
+
+/** What's waiting for staff, for the badges in the staff menu. */
+export async function getStaffCounts() {
+  const [row] = (await db()`
+    select (select count(*) from reports where status = 'open') as reports,
+           (select count(*) from reports where status = 'open' and due_at < now()) as overdue,
+           (select count(*) from verification_requests where status = 'in_review') as verification`) as Record<string, unknown>[];
+  return { reports: Number(row.reports), overdue: Number(row.overdue), verification: Number(row.verification) };
 }

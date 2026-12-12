@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { db } from "@/lib/db";
 import { queueEmail, sendQueued } from "@/lib/email";
 import { formatNaira } from "@/lib/utils";
+import { APPEAL_DAYS, CATEGORY_LABEL, CATEGORY_TERMS, type AccountAction, type ReportCategory } from "@/lib/moderation";
 
 /**
  * The emails ArtSpace sends, one function per thing that happened. Each loads what it needs as
@@ -21,7 +22,7 @@ const COLLECTOR_SETTINGS = "/collector/settings";
 
 /** Runs a notice after the response is sent, then sends what it queued. Never throws. */
 export function notifyAfter(job: () => Promise<Ids | string | null>) {
-  after(async () => {
+  const run = async () => {
     try {
       const out = await job();
       const ids = (Array.isArray(out) ? out : [out]).filter((x): x is string => !!x);
@@ -29,7 +30,13 @@ export function notifyAfter(job: () => Promise<Ids | string | null>) {
     } catch (err) {
       console.error("[email] notice failed", err);
     }
-  });
+  };
+  try {
+    after(run);
+  } catch {
+    // Not inside a request (a script or a test): just run it.
+    void run();
+  }
 }
 
 async function nameOf(userId: string): Promise<string> {
@@ -445,4 +452,72 @@ export async function workPublished(workId: string): Promise<Ids> {
     );
   }
   return out;
+}
+
+// Moderation ------------------------------------------------------------------
+// These are legal notices, so they have no `setting`: turning off emails doesn't turn them off.
+
+const WHAT: Record<string, string> = {
+  work: "an artwork of yours",
+  comment: "a comment of yours",
+  post: "a post of yours",
+  message: "a message you sent",
+  profile: "your profile",
+  copyright: "content of yours",
+};
+
+/** Tells the person who made a report what came of it (Terms 4.7). Says nothing private about the other person. */
+export async function reportDecided(reportId: string): Promise<Ids> {
+  const [r] = (await db()`select reporter_id, status from reports where id = ${reportId}`) as Row[];
+  if (!r?.reporter_id) return [];
+  const actioned = r.status === "actioned";
+  return [
+    await queueEmail(r.reporter_id as string, "report-outcome", `report-outcome:${reportId}`, {
+      subject: "About your report",
+      heading: actioned ? "We took action on your report" : "We reviewed your report",
+      paragraphs: actioned
+        ? ["Thank you for telling us. A reviewer looked at what you reported and found that it broke our Terms, and we've acted on it. We can't share details about the other person."]
+        : ["Thank you for telling us. A reviewer looked at what you reported and didn't find a breach of our Terms. If you think we got it wrong, you can send a new report with more detail."],
+    }),
+  ];
+}
+
+/**
+ * The written notice (Terms 13.6): which rule, what it was about, what we did, how to appeal and by when.
+ * `reportId` keeps one notice per decision.
+ */
+export async function accountActioned(input: {
+  userId: string;
+  reportId: string;
+  kind: string;
+  category: ReportCategory;
+  contentRemoved: boolean;
+  action: AccountAction | null;
+  days: number | null;
+  note: string;
+  copyrightStrike: boolean;
+}): Promise<Ids> {
+  const { action, days } = input;
+  const done: string[] = [];
+  if (input.contentRemoved) done.push(`We removed ${WHAT[input.kind] ?? "content of yours"}.`);
+  if (action === "limited") done.push(`You can't comment or message for ${days} days.`);
+  if (action === "suspended") done.push(`Your account is suspended for ${days} days. You can't post, list, sell or message, and your work is hidden until it ends.`);
+  if (action === "removed") done.push("Your account has been removed permanently, and you can't sign in.");
+  if (input.copyrightStrike && !action) done.push("This counts as a copyright notice against your account. Three in 12 months means the account is removed.");
+
+  const appealBy = new Date(Date.now() + APPEAL_DAYS * 864e5);
+  return [
+    await queueEmail(input.userId, "moderation-notice", `moderation-notice:${input.reportId}`, {
+      subject: "A decision about your ArtSpace account",
+      heading: "We acted on a report about your account",
+      paragraphs: [
+        `Rule: ${CATEGORY_TERMS[input.category]} of the Terms and Conditions (${CATEGORY_LABEL[input.category].toLowerCase()}).`,
+        `What it was about: ${WHAT[input.kind] ?? "your account"}.`,
+        ...(input.note ? [`The reviewer wrote: “${input.note}”`] : []),
+        ...done,
+        `If you think this is a mistake, you can appeal once. Use the Contact page to find the appeals address and write to it by ${appealBy.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}, which is ${APPEAL_DAYS} days from this notice. A different reviewer will decide.`,
+      ],
+      action: { label: "How to appeal", href: "/contact" },
+    }),
+  ];
 }

@@ -184,3 +184,24 @@ export async function sendQueued(ids?: string[]): Promise<{ sent: number; failed
   }
   return tally;
 }
+
+/**
+ * Sends one email straight away, to an address that isn't an ArtSpace account (for example the
+ * receipt for a copyright notice from someone with no account). Best effort: returns false if it
+ * couldn't be sent. Nothing is stored, so don't use it for anything that must not be lost.
+ */
+export async function sendDirect(to: string, idempotencyKey: string, content: EmailContent): Promise<boolean> {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return false;
+  const { html, text } = render(content);
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ from: FROM(), to: [to], subject: content.subject, html, text }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

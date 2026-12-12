@@ -17,6 +17,8 @@ const LIMITS = {
   booking: { max: 20, minutes: 60 },
   upload: { max: 60, minutes: 60 },
   verification: { max: 20, minutes: 60 },
+  // Copyright notices from people without an account are counted by network address.
+  copyright: { max: 5, minutes: 60 },
 } as const;
 
 export type LimitedAction = keyof typeof LIMITS;
