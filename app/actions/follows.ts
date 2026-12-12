@@ -6,6 +6,7 @@ import { asUser, db } from "@/lib/db";
 import { ensureCurrentProfile } from "@/lib/profiles";
 import { followed, notifyAfter } from "@/lib/notify";
 import { allow, SLOW_DOWN } from "@/lib/rate-limit";
+import { standingError } from "@/lib/standing";
 
 type Result = { ok: true; followers: number } | { ok: false; error: string };
 
@@ -13,6 +14,10 @@ type Result = { ok: true; followers: number } | { ok: false; error: string };
 export async function setFollow(artistUsername: string, follow: boolean): Promise<Result> {
   const { userId } = await auth();
   if (!userId) return { ok: false, error: "Sign in to follow artists." };
+  {
+    const blocked = await standingError(userId, "make");
+    if (blocked) return { ok: false, error: blocked };
+  }
   if (!(await allow(userId, "follow"))) return { ok: false, error: SLOW_DOWN };
   await ensureCurrentProfile();
   const [artist] = (await db()`select user_id, role from profiles where username = ${artistUsername.trim().toLowerCase()} and can_make(user_id)`) as Record<

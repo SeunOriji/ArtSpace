@@ -5,6 +5,7 @@ import { asUser, db } from "@/lib/db";
 import { ensureCurrentProfile } from "@/lib/profiles";
 import { messaged, notifyAfter } from "@/lib/notify";
 import { allow, SLOW_DOWN } from "@/lib/rate-limit";
+import { standingError } from "@/lib/standing";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -158,6 +159,10 @@ export async function sendMessage(
     return { ok: false, error: "That conversation doesn't exist." };
   const userId = await me();
   if (!userId) return { ok: false, error: "Sign in to send messages." };
+  {
+    const blocked = await standingError(userId, "talk");
+    if (blocked) return { ok: false, error: blocked };
+  }
   if (!(await allow(userId, "message"))) return { ok: false, error: SLOW_DOWN };
   try {
     const [rows] = await asUser(userId, (sql) => [
@@ -193,6 +198,10 @@ export async function openConversation(
 ): Promise<{ ok: true; thread: ThreadSummary } | { ok: false; error: string }> {
   const userId = await me();
   if (!userId) return { ok: false, error: "Sign in to send messages." };
+  {
+    const blocked = await standingError(userId, "talk");
+    if (blocked) return { ok: false, error: blocked };
+  }
   if (!(await allow(userId, "conversation"))) return { ok: false, error: SLOW_DOWN };
   const handle = username.trim().replace(/^@/, "").toLowerCase();
   const [person] = (await db()`select user_id, username, display_name, avatar_url, role from profiles

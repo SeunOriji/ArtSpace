@@ -8,6 +8,7 @@ import { del } from "@vercel/blob";
 import { isOwnUpload } from "@/lib/uploads";
 import { normalizeUsername, usernameProblem } from "@/lib/username";
 import { allow, SLOW_DOWN } from "@/lib/rate-limit";
+import { standingError } from "@/lib/standing";
 
 export type FormState = { error: string | null; ok?: boolean };
 
@@ -63,6 +64,10 @@ export async function checkUsername(input: string): Promise<{ available: boolean
 export async function createPost(_prev: FormState, form: FormData): Promise<FormState> {
   const profile = await ensureCurrentProfile();
   if (!profile) return SIGNED_OUT;
+  {
+    const blocked = await standingError(profile.userId, "make");
+    if (blocked) return { error: blocked };
+  }
   if (!(await allow(profile.userId, "post"))) return { error: SLOW_DOWN };
 
   const body = String(form.get("body") ?? "").trim();

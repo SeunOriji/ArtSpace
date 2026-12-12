@@ -9,6 +9,7 @@ import { commissionChanged, commissionRequested, notifyAfter } from "@/lib/notif
 type Notice = Parameters<typeof commissionChanged>[2];
 import type { CommissionSettings } from "@/store/commissions.store";
 import { allow, SLOW_DOWN } from "@/lib/rate-limit";
+import { standingError } from "@/lib/standing";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -139,6 +140,10 @@ export interface CommissionRequestInput {
 export async function requestCommission(input: CommissionRequestInput): Promise<Result> {
   const { userId } = await auth();
   if (!userId) return { ok: false, error: "Sign in to request a commission." };
+  {
+    const blocked = await standingError(userId, "make");
+    if (blocked) return { ok: false, error: blocked };
+  }
   if (!(await allow(userId, "commission"))) return { ok: false, error: SLOW_DOWN };
   const me = await ensureCurrentProfile();
   const title = input.title.trim();

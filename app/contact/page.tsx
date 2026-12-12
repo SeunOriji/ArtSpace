@@ -14,7 +14,7 @@ const contacts = [
   { topic: "Safety, fraud or a fake listing", email: "safety@artspace.example" },
   { topic: "A security problem", email: "security@artspace.example" },
   { topic: "Your personal data", email: "dpo@artspace.example" },
-  { topic: "Copyright", email: "copyright@artspace.example" },
+  { topic: "Copyright (or use the form below)", email: "copyright@artspace.example" },
   { topic: "Appealing a decision on your account", email: "appeals@artspace.example" },
   { topic: "Legal notices", email: "legal@artspace.example" },
 ];
@@ -51,6 +51,13 @@ export default function ContactPage() {
               </div>
             ))}
           </dl>
+          <p className="mt-6 text-foreground-muted">
+            Is your work on ArtSpace without your permission? You don&apos;t need an account.{" "}
+            <Link href="/copyright" className="font-semibold text-accent hover:text-accent-hover">
+              Send a copyright notice
+            </Link>
+            .
+          </p>
         </div>
       </main>
       <Footer />

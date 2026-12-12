@@ -6,6 +6,7 @@ import { asUser, asViewer } from "@/lib/db";
 import { ensureCurrentProfile } from "@/lib/profiles";
 import { commented, notifyAfter } from "@/lib/notify";
 import { allow, SLOW_DOWN } from "@/lib/rate-limit";
+import { standingError } from "@/lib/standing";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -107,6 +108,10 @@ export async function addComment(
   if (!UUID.test(workId)) return { ok: false, error: "That work doesn't exist." };
   const userId = await signedInUser();
   if (!userId) return { ok: false, error: "Sign in to comment." };
+  {
+    const blocked = await standingError(userId, "talk");
+    if (blocked) return { ok: false, error: blocked };
+  }
   if (!(await allow(userId, "comment"))) return { ok: false, error: SLOW_DOWN };
   try {
     await asUser(userId, (sql) => [

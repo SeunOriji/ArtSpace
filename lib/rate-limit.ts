@@ -19,6 +19,8 @@ const LIMITS = {
   verification: { max: 20, minutes: 60 },
   // Copyright notices from people without an account are counted by network address.
   copyright: { max: 5, minutes: 60 },
+  // Receipts go to whatever address a stranger types, so only so many a day, in total, to protect the email quota.
+  receipt: { max: 30, minutes: 1440 },
 } as const;
 
 export type LimitedAction = keyof typeof LIMITS;

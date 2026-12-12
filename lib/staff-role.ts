@@ -20,7 +20,8 @@ export async function staffRole(userId: string | null | undefined): Promise<Staf
   if (ownerIds().includes(userId)) return "owner";
   const [profile] = (await db()`select role from profiles where user_id = ${userId}`) as { role: string }[];
   if (profile?.role === "admin") return "owner";
-  const [row] = (await db()`select role from staff where user_id = ${userId}`) as { role: string }[];
+  // A moderator whose own account is restricted or removed has no staff powers either.
+  const [row] = (await db()`select role from staff where user_id = ${userId} and account_state(user_id) = 'active'`) as { role: string }[];
   return row ? "moderator" : null;
 }
 

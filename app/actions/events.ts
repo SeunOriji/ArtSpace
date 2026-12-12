@@ -6,6 +6,7 @@ import { asUser } from "@/lib/db";
 import { ensureCurrentProfile } from "@/lib/profiles";
 import { eventCancelled, notifyAfter } from "@/lib/notify";
 import { isOwnUpload } from "@/lib/uploads";
+import { standingError } from "@/lib/standing";
 
 type Result = { ok: true; id?: string } | { ok: false; error: string };
 
@@ -63,6 +64,10 @@ export async function createEvent(input: EventInput, asDraft: boolean): Promise<
   if (!userId) return { ok: false, error: "Sign in first." };
   const profile = await ensureCurrentProfile();
   if (profile?.role !== "artist") return { ok: false, error: "Only artists can host events." };
+  {
+    const blocked = await standingError(userId, "make");
+    if (blocked) return { ok: false, error: blocked };
+  }
   const e = { ...input, title: input.title.trim(), venue: input.venue.trim(), city: input.city.trim(), streamLink: input.streamLink.trim() };
   const error = problem(e, asDraft, userId);
   if (error) return { ok: false, error };
