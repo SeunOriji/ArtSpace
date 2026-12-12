@@ -16,6 +16,8 @@ import { getArtworksByArtist } from "@/lib/artworks-db";
 import { getFollowState } from "@/lib/follows";
 import { FollowButton } from "@/components/follow/follow-button";
 import { ReportButton } from "@/components/report/report-dialog";
+import { BlockButton } from "@/components/blocks/block-button";
+import { hasBlocked } from "@/lib/blocks";
 
 type Props = { params: Promise<{ username: string }> };
 
@@ -32,9 +34,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** Anyone's public profile and posts. Visible without signing in. */
 export default async function PublicProfilePage({ params }: Props) {
   const { username } = await params;
-  const profile = await getProfileByUsername(username);
+  const { userId } = await auth();
+  const profile = await getProfileByUsername(username, userId);
   if (!profile) notFound();
-  const [posts, { userId }] = await Promise.all([getPostsByAuthor(profile.userId), auth()]);
+  const posts = await getPostsByAuthor(profile.userId);
   const works =
     profile.role === "artist"
       ? (await getArtworksByArtist(profile.userId, null)).filter((w) => w.status !== "draft")
@@ -42,6 +45,7 @@ export default async function PublicProfilePage({ params }: Props) {
   const isOwner = userId === profile.userId;
   const ownPage = profile.role === "collector" ? "/collector/profile" : "/dashboard/portfolio";
   const viewer = userId && !isOwner ? await getProfileById(userId) : null;
+  const iBlocked = userId && !isOwner ? await hasBlocked(userId, profile.userId) : false;
   const inbox = viewer?.role === "artist" ? "/dashboard/messages" : "/collector/messages";
   const messageHref = `${inbox}?with=${encodeURIComponent(profile.username)}`;
   // Artists take commissions unless they've switched them off.
@@ -107,6 +111,7 @@ export default async function PublicProfilePage({ params }: Props) {
                 className={buttonClass}
               />
               {!isOwner && <ReportButton kind="profile" targetId={profile.username} signedIn={!!userId} className={buttonClass} />}
+              {!isOwner && userId && <BlockButton username={profile.username} blocked={iBlocked} className={buttonClass} />}
             </>
           }
         />

@@ -146,8 +146,9 @@ export async function placeOrder(input: {
     `select a.id, a.artist_id, a.title, a.medium, a.materials, a.price, a.image_url, a.status, a.for_sale, a.release_at,
             a.edition_size, a.editions_sold, coalesce(nullif(p.display_name, ''), p.username) as artist_name
      from artworks a join profiles p on p.user_id = a.artist_id
-     where a.id = any($1::uuid[]) and a.hidden_at is null and can_make(a.artist_id)`,
-    [ids]
+     where a.id = any($1::uuid[]) and a.hidden_at is null and can_make(a.artist_id)
+       and not has_blocked(a.artist_id, $2)`,
+    [ids, userId]
   )) as Row[];
   if (works.length !== ids.length) return { ok: false, error: "Some works in your cart are no longer listed. Remove them and try again." };
   for (const w of works) {

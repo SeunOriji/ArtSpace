@@ -67,10 +67,11 @@ function toPost(r: Row): Post {
   };
 }
 
-export const getProfileByUsername = cache(async (username: string) => {
-  // Suspended and removed accounts have no public page.
+export const getProfileByUsername = cache(async (username: string, viewerId: string | null = null) => {
+  // Suspended and removed accounts have no public page, and neither do people who have blocked the viewer.
   const rows = await db()`select *, account_state(user_id) as state from profiles
-                          where username = ${normalizeUsername(username)} and can_make(user_id)`;
+                          where username = ${normalizeUsername(username)} and can_make(user_id)
+                            and not has_blocked(user_id, ${viewerId})`;
   return rows[0] ? toProfile(rows[0]) : null;
 });
 

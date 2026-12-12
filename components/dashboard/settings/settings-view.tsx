@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft } from "lucide-react";
+import { BlockedPeople } from "@/components/blocks/blocked-people";
 import { cn } from "@/lib/utils";
 import { useHasMounted } from "@/hooks/use-has-mounted";
 import { useClerk } from "@clerk/nextjs";
@@ -53,6 +54,7 @@ export function SettingsView() {
         <PayoutSection />
         <AvailabilitySection />
         <NotificationsSection />
+        <BlockedPeople />
         <Panel title="Plan" description="What you pay and the commission ArtSpace takes on each sale.">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-foreground">
