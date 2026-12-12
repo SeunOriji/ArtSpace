@@ -515,9 +515,29 @@ export async function accountActioned(input: {
         `What it was about: ${WHAT[input.kind] ?? "your account"}.`,
         ...(input.note ? [`The reviewer wrote: “${input.note}”`] : []),
         ...done,
-        `If you think this is a mistake, you can appeal once. Use the Contact page to find the appeals address and write to it by ${appealBy.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}, which is ${APPEAL_DAYS} days from this notice. A different reviewer will decide.`,
+        `If you think this is a mistake, you can appeal once, by ${appealBy.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}, which is ${APPEAL_DAYS} days from this notice. Sign in and use the appeal form. If your account was removed and you can't sign in, write to the appeals address on the Contact page. A different reviewer will decide, within 10 business days.`,
       ],
-      action: { label: "How to appeal", href: "/contact" },
+      action: { label: "Appeal this decision", href: "/appeal" },
+    }),
+  ];
+}
+
+/** Tells someone how their appeal came out (Terms 13.8). Sent even if they've switched notices off. */
+export async function appealDecided(appealId: string): Promise<Ids> {
+  const [a] = (await db()`select user_id, status, decision_note from appeals where id = ${appealId}`) as Record<string, unknown>[];
+  if (!a || a.status === "open") return [];
+  const upheld = a.status === "upheld";
+  return [
+    await queueEmail(a.user_id as string, "appeal-decided", `appeal-decided:${appealId}`, {
+      subject: upheld ? "Your appeal succeeded" : "A decision on your appeal",
+      heading: upheld ? "We reversed the decision" : "We reviewed your appeal",
+      paragraphs: [
+        upheld
+          ? "A different reviewer looked at your appeal and reversed the decision. The violation no longer counts against you, and anything we hid is visible again."
+          : "A different reviewer looked at your appeal and the original decision stands. This is final on ArtSpace, and it doesn't affect any legal rights you have.",
+        `The reviewer wrote: “${a.decision_note as string}”`,
+      ],
+      action: { label: "Open ArtSpace", href: "/" },
     }),
   ];
 }

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { currentOwnerId, currentStaff, currentStaffId, staffRole } from "@/lib/staff";
 import { applyDecision } from "@/lib/moderate";
+import { decideAppeal, fileAppeal } from "@/lib/appeals";
 import { notifyAfter, verificationDecided } from "@/lib/notify";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -73,4 +74,38 @@ export async function removeModerator(userId: string): Promise<Result> {
   await sql`insert into staff_log (actor_id, target_id, action) values (${ownerId}, ${userId}, 'removed')`;
   revalidatePath("/staff/team");
   return { ok: true };
+}
+
+/** Staff decide an appeal. Someone who took part in the original decision can't decide it. See lib/appeals.ts. */
+export async function decideAppealAction(
+  appealId: string,
+  decision: "uphold" | "reject",
+  note: string
+): Promise<{ ok: true; warning?: string } | { ok: false; error: string }> {
+  const staff = await currentStaff();
+  if (!staff) return { ok: false, error: "Only ArtSpace staff can decide appeals." };
+  const result = await decideAppeal(staff.id, appealId, decision, note);
+  revalidatePath("/staff/appeals");
+  revalidatePath("/staff");
+  return result;
+}
+
+/**
+ * Someone whose account was removed can't sign in to use the appeal form, so they write to the appeals address
+ * instead. Staff record it here against their latest decision that hasn't been appealed.
+ */
+export async function recordEmailAppeal(username: string, message: string): Promise<Result> {
+  const staffId = await currentStaffId();
+  if (!staffId) return { ok: false, error: "Only ArtSpace staff can record appeals." };
+  const handle = username.trim().replace(/^@/, "").toLowerCase();
+  const [person] = (await db()`select user_id from profiles where username = ${handle}`) as { user_id: string }[];
+  if (!person) return { ok: false, error: `No one has the username @${handle}.` };
+  const [r] = (await db()`
+    select r.id from reports r
+    where r.target_user_id = ${person.user_id} and r.status = 'actioned' and not exists (select 1 from appeals a where a.report_id = r.id)
+    order by r.decided_at desc limit 1`) as { id: string }[];
+  if (!r) return { ok: false, error: "That person has no decision waiting to be appealed." };
+  const result = await fileAppeal(person.user_id, r.id, message);
+  revalidatePath("/staff/appeals");
+  return result;
 }

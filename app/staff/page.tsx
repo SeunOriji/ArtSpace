@@ -20,6 +20,7 @@ export default async function StaffHome() {
     { label: "Open reports", value: counts.reports, href: "/staff/reports" },
     { label: "Past their deadline", value: counts.overdue, href: "/staff/reports", alert: counts.overdue > 0 },
     { label: "Verification requests", value: counts.verification, href: "/staff/verification" },
+    { label: "Appeals", value: counts.appeals, href: "/staff/appeals" },
   ];
 
   return (
@@ -30,7 +31,7 @@ export default async function StaffHome() {
         images, sexual coercion, stalking and child safety, 48 hours for copyright notices and 72 hours for the rest.
       </p>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-3">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((c) => (
           <Link
             key={c.label}

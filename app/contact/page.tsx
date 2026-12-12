@@ -15,7 +15,7 @@ const contacts = [
   { topic: "A security problem", email: "security@artspace.example" },
   { topic: "Your personal data", email: "dpo@artspace.example" },
   { topic: "Copyright (or use the form below)", email: "copyright@artspace.example" },
-  { topic: "Appealing a decision on your account", email: "appeals@artspace.example" },
+  { topic: "Appealing a decision (or use the form at /appeal once signed in)", email: "appeals@artspace.example" },
   { topic: "Legal notices", email: "legal@artspace.example" },
 ];
 
