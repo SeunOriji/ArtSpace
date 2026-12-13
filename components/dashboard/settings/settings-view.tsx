@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, ChevronLeft } from "lucide-react";
 import { BlockedPeople } from "@/components/blocks/blocked-people";
 import { SecureAccount } from "@/components/security/secure-account";
+import { MatureChoice } from "@/components/security/mature-choice";
 import { cn } from "@/lib/utils";
 import { useHasMounted } from "@/hooks/use-has-mounted";
 import { useClerk } from "@clerk/nextjs";
@@ -55,6 +56,7 @@ export function SettingsView() {
         <PayoutSection />
         <AvailabilitySection />
         <NotificationsSection />
+        <MatureChoice />
         <BlockedPeople />
         <SecureAccount />
         <Panel title="Plan" description="What you pay and the commission ArtSpace takes on each sale.">

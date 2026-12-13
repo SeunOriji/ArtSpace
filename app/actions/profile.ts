@@ -72,13 +72,14 @@ export async function createPost(_prev: FormState, form: FormData): Promise<Form
 
   const body = String(form.get("body") ?? "").trim();
   const imageUrl = String(form.get("imageUrl") ?? "").trim() || null;
+  const mature = form.get("mature") === "on";
 
   if (body.length > 1000) return { error: "Keep posts to 1,000 characters or fewer." };
   if (!body && !imageUrl) return { error: "Write something or add a photo." };
   if (imageUrl && !isOwnUpload(imageUrl, "posts", profile.userId)) return { error: "That photo couldn't be used. Upload it again." };
 
   await asUser(profile.userId, (sql) => [
-    sql`insert into posts (author_id, body, image_url) values (${profile.userId}, ${body}, ${imageUrl})`,
+    sql`insert into posts (author_id, body, image_url, mature) values (${profile.userId}, ${body}, ${imageUrl}, ${mature})`,
   ]);
 
   revalidatePath(`/u/${profile.username}`);

@@ -73,6 +73,10 @@ export function PostComposer({ userId }: { userId: string }) {
         className="w-full resize-none bg-transparent text-[15px] leading-relaxed text-foreground outline-none placeholder:text-foreground-subtle"
       />
       <input type="hidden" name="imageUrl" value={photo?.url ?? ""} />
+      <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm text-foreground-muted">
+        <input type="checkbox" name="mature" className="h-4 w-4 accent-accent" />
+        Mature Content (only people 18 or older who opted in will see it)
+      </label>
 
       {photo && (
         <div className="relative mt-2 inline-block">
