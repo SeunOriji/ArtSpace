@@ -51,12 +51,23 @@ export async function applyDecision(
 
   // Work out the step before changing anything.
   const track = category === "copyright" ? "copyright" : "conduct";
+  // "Should be marked Mature" (Terms 5.3): mark it, warn the first time, and treat repeats as violations (13.4).
+  const mature = category === "unmarked_mature";
+  if (mature && decision === "zero_tolerance") return { ok: false, error: "Marking Mature Content isn't a zero-tolerance matter." };
+  if (mature && kind !== "work" && kind !== "post") return { ok: false, error: "Only a work or a post can be marked Mature." };
+  let priorMarks = 0;
   let step: { action: AccountAction | null; days: number | null } = { action: null, days: null };
   if (targetUser) {
     const [{ n }] = (await sql`
       select count(*)::int as n from moderation_actions
       where user_id = ${targetUser} and track = ${track} and strike and created_at > now() - interval '12 months'`) as { n: number }[];
+    if (mature) {
+      [{ n: priorMarks }] = (await sql`
+        select count(distinct report_id)::int as n from moderation_actions
+        where user_id = ${targetUser} and category = 'unmarked_mature' and created_at > now() - interval '12 months'`) as { n: number }[];
+    }
     if (decision === "zero_tolerance") step = { action: "removed", days: null };
+    else if (mature && priorMarks === 0) step = { action: null, days: null };
     else if (track === "conduct") step = conductStep(n);
     else if (n + 1 >= COPYRIGHT_STRIKES_TO_REMOVE) step = { action: "removed", days: null };
   }
@@ -74,9 +85,16 @@ export async function applyDecision(
 
   const targetId = r.target_id as string;
   const hideable =
-    kind === "work" ? "artworks" : kind === "comment" ? "work_comments" : kind === "post" ? "posts" : kind === "message" && UUID.test(targetId) ? "messages" : kind === "copyright" && UUID.test(targetId) ? "artworks" : null;
+    mature ? null : kind === "work" ? "artworks" : kind === "comment" ? "work_comments" : kind === "post" ? "posts" : kind === "message" && UUID.test(targetId) ? "messages" : kind === "copyright" && UUID.test(targetId) ? "artworks" : null;
   let contentRemoved = false;
+  let markedMature = false;
   try {
+    if (mature && UUID.test(targetId)) {
+      const marked = (await (kind === "work"
+        ? sql`update artworks set mature = true where id = ${targetId}::uuid and not mature returning id`
+        : sql`update posts set mature = true where id = ${targetId}::uuid and not mature returning id`)) as Row[];
+      markedMature = marked.length > 0;
+    }
     if (hideable) {
       const hidden = (await (hideable === "artworks"
         ? sql`update artworks set hidden_at = now() where id = ${targetId}::uuid and hidden_at is null returning id`
@@ -98,10 +116,12 @@ export async function applyDecision(
                       ${step.days ? new Date(Date.now() + step.days * 864e5).toISOString() : null})`
         );
       } else if (contentRemoved || decision === "violation") {
-        // A confirmed violation that doesn't change the account yet (a first or second copyright notice).
+        // A confirmed violation that doesn't change the account yet (a first or second copyright notice, or a first
+        // Mature mark, which is only a warning).
         writes.push(
-          sql`insert into moderation_actions (report_id, staff_id, user_id, action, track, category, note)
-              values (${reportId}, ${staff.id}, ${targetUser}, 'content_removed', ${track}, ${category}, ${clean})`
+          sql`insert into moderation_actions (report_id, staff_id, user_id, action, track, strike, category, note)
+              values (${reportId}, ${staff.id}, ${targetUser}, ${mature ? "marked_mature" : "content_removed"}, ${track},
+                      ${mature ? priorMarks > 0 : true}, ${category}, ${clean})`
         );
       }
       if (writes.length) await sql.transaction(writes);
@@ -152,6 +172,7 @@ export async function applyDecision(
           kind,
           category,
           contentRemoved,
+          markedMature,
           action: apply,
           days: apply ? step.days : null,
           note: clean,

@@ -492,6 +492,7 @@ export async function accountActioned(input: {
   kind: string;
   category: ReportCategory;
   contentRemoved: boolean;
+  markedMature?: boolean;
   action: AccountAction | null;
   days: number | null;
   note: string;
@@ -500,6 +501,10 @@ export async function accountActioned(input: {
   const { action, days } = input;
   const done: string[] = [];
   if (input.contentRemoved) done.push(`We removed ${WHAT[input.kind] ?? "content of yours"}.`);
+  if (input.markedMature) {
+    done.push(`We marked ${WHAT[input.kind] ?? "your content"} as Mature Content. Only people who confirmed they are 18 or older can see it now.`);
+    if (!action) done.push("This is a warning. Please mark Mature work yourself when you upload it (Terms 5.3). Repeated failures count as violations under Section 13.4.");
+  }
   if (action === "limited") done.push(`You can't comment or message for ${days} days.`);
   if (action === "suspended") done.push(`Your account is suspended for ${days} days. You can't post, list, sell or message, and your work is hidden until it ends.`);
   if (action === "removed") done.push("Your account has been removed permanently, and you can't sign in.");

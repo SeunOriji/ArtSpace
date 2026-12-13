@@ -20,8 +20,9 @@ export default async function StaffReportsPage() {
            rp.username as reporter_username, coalesce(nullif(rp.display_name, ''), rp.username) as reporter_name,
            tp.username as target_username, coalesce(nullif(tp.display_name, ''), tp.username) as target_name,
            account_state(r.target_user_id) as target_state,
-           (select count(*)::int from moderation_actions m where m.user_id = r.target_user_id and m.strike
-              and m.track = case when r.category = 'copyright' then 'copyright' else 'conduct' end
+           (select count(distinct m.report_id)::int from moderation_actions m where m.user_id = r.target_user_id
+              and case when r.category = 'unmarked_mature' then m.category = 'unmarked_mature'
+                       else m.strike and m.track = case when r.category = 'copyright' then 'copyright' else 'conduct' end end
               and m.created_at > now() - interval '12 months') as prior,
            a.title as work_title, a.image_url as work_image
     from reports r
@@ -68,7 +69,7 @@ export default async function StaffReportsPage() {
       <h1 className="font-heading text-3xl font-extrabold text-foreground">Reports</h1>
       <p className="mt-2 max-w-2xl text-[15px] text-foreground-muted">
         Most urgent first. Confirming a violation hides the content, applies the next step for that person, and sends
-        them a written notice. The person who reported gets told the outcome.
+        them a written notice. For &ldquo;should be marked Mature&rdquo; reports it marks the content instead of hiding it. The person who reported gets told the outcome.
       </p>
 
       <h2 className="mt-10 font-heading text-lg font-bold text-foreground">

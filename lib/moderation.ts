@@ -17,6 +17,7 @@ export type ReportCategory =
   | "impersonation"
   | "fraud"
   | "copyright"
+  | "unmarked_mature"
   | "other";
 
 export const CATEGORY_LABEL: Record<ReportCategory, string> = {
@@ -31,6 +32,7 @@ export const CATEGORY_LABEL: Record<ReportCategory, string> = {
   impersonation: "Impersonation",
   fraud: "Fraud, scams or fake work",
   copyright: "Copyright infringement",
+  unmarked_mature: "Should be marked as Mature Content",
   other: "Something else",
 };
 
@@ -47,6 +49,7 @@ export const CATEGORY_TERMS: Record<ReportCategory, string> = {
   impersonation: "Section 3.2",
   fraud: "Section 13.3(h)",
   copyright: "Section 12",
+  unmarked_mature: "Section 5.3",
   other: "Section 5",
 };
 
@@ -65,11 +68,13 @@ export function categoriesFor(kind: ReportKind): ReportCategory[] {
   const common: ReportCategory[] = ["threats", "doxxing", "intimate_images", "harassment", "hate", "child_safety"];
   switch (kind) {
     case "work":
-      return ["copyright", "impersonation", "fraud", ...common, "other"];
+      return ["copyright", "impersonation", "fraud", "unmarked_mature", ...common, "other"];
     case "profile":
       return ["impersonation", "fraud", "stalking", ...common, "other"];
     case "message":
       return ["threats", "sexual_coercion", "stalking", "doxxing", "intimate_images", "harassment", "hate", "fraud", "child_safety", "other"];
+    case "post":
+      return [...common, "fraud", "unmarked_mature", "other"];
     default:
       return [...common, "fraud", "other"];
   }
@@ -97,6 +102,10 @@ export const COPYRIGHT_STRIKES_TO_REMOVE = 3;
 /** What confirming a violation will do, in words, given the person's strikes in the last 12 months. */
 export function describeStep(category: ReportCategory, priorStrikes: number, canHide: boolean) {
   const hide = canHide ? "Hide the content. " : "";
+  if (category === "unmarked_mature")
+    return priorStrikes === 0
+      ? "Mark it as Mature Content and send a written warning. The content stays up for people who opted in."
+      : `Mark it as Mature Content. This is time ${priorStrikes + 1} in 12 months, so it counts as a violation under Terms 13.4.`;
   if (category === "copyright") {
     return priorStrikes + 1 >= COPYRIGHT_STRIKES_TO_REMOVE
       ? `${hide}This is valid copyright notice ${priorStrikes + 1} in 12 months, so the account is removed.`
